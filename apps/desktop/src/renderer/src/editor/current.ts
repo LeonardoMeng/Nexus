@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { findStylePreset, type StylePreset } from '../../../shared/styles'
+import { newBlockId } from './BlockId'
 
 /** The editor of the page that is currently open (null when none is mounted). */
 let current: Editor | null = null
@@ -49,4 +50,42 @@ export function applyStylePreset(id: string): boolean {
 
 export function describePreset(preset: StylePreset): string {
   return preset.id
+}
+
+/**
+ * Insert an annotation under the block the caret is in, assigning a block id
+ * on first use so the note can be referenced later.
+ */
+export function insertAnnotationAtCursor(editor: Editor | null): boolean {
+  if (!editor) return false
+  const { $from } = editor.state.selection
+  if ($from.depth < 1) return false
+
+  const block = $from.node(1)
+  if (block.type.name === 'annotation') return false
+
+  let bid = block.attrs?.bid ? String(block.attrs.bid) : ''
+  if (!bid) {
+    bid = newBlockId()
+    const pos = $from.before(1)
+    editor
+      .chain()
+      .command(({ tr }) => {
+        tr.setNodeAttribute(pos, 'bid', bid)
+        return true
+      })
+      .run()
+  }
+
+  const after = $from.after(1)
+  editor
+    .chain()
+    .insertContentAt(after, {
+      type: 'annotation',
+      attrs: { anchor: bid },
+      content: [{ type: 'paragraph' }],
+    })
+    .focus(after + 2)
+    .run()
+  return true
 }

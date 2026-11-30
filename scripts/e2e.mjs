@@ -881,8 +881,53 @@ try {
     settingsLabels.some((label) => label.includes('Highlight')),
     settingsLabels.filter((label) => label.includes('(')).join(' | '),
   )
-  await page.keyboard.press('Escape')
+  await page.locator('.settings__done').click()
   await page.waitForTimeout(300)
+
+  console.log('\n[24] 解析（块 id + 锚点）')
+  await page.locator('.nb-editor p').first().click()
+  await page.waitForTimeout(250)
+  await page.keyboard.press('Meta+Shift+M')
+  await page.waitForTimeout(500)
+  await page.keyboard.type('这段的补充说明')
+  await page.waitForTimeout(1000)
+
+  check('插入了解析块', (await page.locator('.nb-annotation').count()) === 1)
+  check(
+    '锚点块拿到了 id',
+    (await page.locator('.nb-editor [data-bid]').count()) >= 1,
+    String(await page.locator('.nb-editor [data-bid]').count()),
+  )
+  const anchorId = await page.locator('.nb-annotation').first().getAttribute('data-anchor')
+  check('解析块记录锚点', Boolean(anchorId), String(anchorId))
+
+  const annotated = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  check('markdown 里有块 id 标记', /<!-- \^[a-z0-9]{6} -->/.test(annotated), annotated.slice(0, 60))
+  check('markdown 里有锚点标记', /<!-- @[a-z0-9]{6} -->/.test(annotated))
+  check('解析正文是标准引用块', annotated.includes('> [!NOTE] 解析'))
+
+  // Round trip: the ids must survive leaving and re-opening the page.
+  await page.locator('.treerow', { hasText: 'LangChain' }).first().click()
+  await page.waitForTimeout(900)
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(900)
+  check('重新打开后解析还在', (await page.locator('.nb-annotation').count()) === 1)
+  check(
+    '重新打开后锚点没丢',
+    (await page.locator('.nb-annotation').first().getAttribute('data-anchor')) === anchorId,
+    `${anchorId} vs ${await page.locator('.nb-annotation').first().getAttribute('data-anchor')}`,
+  )
+
+  check(
+    '默认折叠',
+    (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) === 0,
+  )
+  await page.locator('.nb-annotation__bar').first().click()
+  await page.waitForTimeout(300)
+  check(
+    '点摘要条展开',
+    (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) > 0,
+  )
 
 await app.close()
 }

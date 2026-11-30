@@ -38,6 +38,12 @@ export const COMMANDS: CommandDef[] = [
     group: 'view',
     accelerator: 'CmdOrCtrl+Shift+R',
   },
+  {
+    id: 'insert-annotation',
+    labelKey: 'command.insertAnnotation',
+    group: 'app',
+    accelerator: 'CmdOrCtrl+Shift+M',
+  },
   { id: 'settings', labelKey: 'command.settings', group: 'app', accelerator: 'CmdOrCtrl+,' },
 ]
 

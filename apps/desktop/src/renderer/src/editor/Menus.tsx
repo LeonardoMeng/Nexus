@@ -6,7 +6,7 @@ import { useT } from '../i18n'
 import { translate } from '../../../shared/i18n'
 import { useApp } from '../store'
 import { STYLE_PRESETS } from '../../../shared/styles'
-import { applyStylePreset } from './current'
+import { applyStylePreset, insertAnnotationAtCursor } from './current'
 import type { StylePreset } from '../../../shared/styles'
 import type { JSONContent } from '@tiptap/react'
 
@@ -210,6 +210,15 @@ const SLASH_ITEMS: SlashItem[] = [
     run: (e) => e.chain().focus().insertContent({ type: 'callout', content: [{ type: 'paragraph' }] }).run(),
   },
   { key: 'code', labelKey: 'editor.slash.code', hintKey: 'editor.slash.codeHint', glyph: '{}', run: (e) => e.chain().focus().toggleCodeBlock().run() },
+  {
+    key: 'annotation',
+    labelKey: 'editor.slash.annotation',
+    hintKey: 'editor.slash.annotationHint',
+    glyph: '💬',
+    run: (editor) => {
+      insertAnnotationAtCursor(editor)
+    },
+  },
   {
     key: 'page',
     labelKey: 'editor.slash.page',

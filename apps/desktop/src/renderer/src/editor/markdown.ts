@@ -18,25 +18,64 @@ export function markdownToHtml(markdown: string): string {
 
   const parsed = new DOMParser().parseFromString(html, 'text/html')
 
+  // `<!-- ^id -->` belongs to the block before it; `<!-- @id -->` marks the
+  // block after it as an annotation anchored to that id.
+  for (const node of Array.from(parsed.body.childNodes)) {
+    if (node.nodeType !== Node.COMMENT_NODE) continue
+    const comment = node as unknown as ChildNode & {
+      previousElementSibling: Element | null
+      nextElementSibling: Element | null
+    }
+    const text = (node.textContent ?? '').trim()
+    const idMatch = /^\^([a-z0-9]+)$/.exec(text)
+    if (idMatch) {
+      const target = comment.previousElementSibling
+      if (target) target.setAttribute('data-bid', idMatch[1])
+      node.remove()
+      continue
+    }
+    const anchorMatch = /^@([a-z0-9]+)$/.exec(text)
+    if (anchorMatch) {
+      const target = comment.nextElementSibling
+      if (target) target.setAttribute('data-anchor', anchorMatch[1])
+      node.remove()
+    }
+  }
+
   // GitHub alerts → callout blocks.
   for (const quote of Array.from(parsed.querySelectorAll('blockquote'))) {
     const first = quote.querySelector('p')
     const marker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(first?.textContent ?? '')
     if (!first || !marker) continue
     const tone = marker[1].toLowerCase() === 'caution' ? 'warning' : marker[1].toLowerCase()
-    const callout = parsed.createElement('div')
-    callout.setAttribute('data-callout', '')
-    callout.setAttribute('data-tone', tone)
-    callout.setAttribute('data-emoji', tone === 'note' ? '💡' : tone === 'tip' ? '✅' : tone === 'important' ? '📌' : '⚠️')
-    first.textContent = first.textContent.replace(marker[0], '').trim()
-    while (first.firstChild) callout.appendChild(first.firstChild)
-    const rest = Array.from(quote.children).filter((child) => child !== first)
-    for (const child of rest) {
-      const wrapper = parsed.createElement('p')
-      wrapper.textContent = child.textContent
-      callout.appendChild(wrapper)
+    const title = first.textContent.replace(marker[0], '').trim()
+    const anchor = quote.getAttribute('data-anchor')
+    const box = parsed.createElement('div')
+
+    if (anchor) {
+      // Annotation: the marker remainder is the title, the rest is the body.
+      box.setAttribute('data-annotation', '')
+      box.setAttribute('data-anchor', anchor)
+      box.setAttribute('data-title', title || '解析')
+      for (const child of Array.from(quote.children)) {
+        if (child === first) continue
+        box.appendChild(child.cloneNode(true))
+      }
+    } else {
+      box.setAttribute('data-callout', '')
+      box.setAttribute('data-tone', tone)
+      box.setAttribute('data-emoji', tone === 'note' ? '💡' : tone === 'tip' ? '✅' : tone === 'important' ? '📌' : '⚠️')
+      first.textContent = title
+      while (first.firstChild) box.appendChild(first.firstChild)
+      const rest = Array.from(quote.children).filter((child) => child !== first)
+      for (const child of rest) {
+        const wrapper = parsed.createElement('p')
+        wrapper.textContent = child.textContent
+        box.appendChild(wrapper)
+      }
     }
-    quote.replaceWith(callout)
+
+    quote.replaceWith(box)
   }
   for (const input of Array.from(parsed.querySelectorAll('li > input[type="checkbox"]'))) {
     const item = input.parentElement
@@ -203,6 +242,16 @@ function blockToMarkdown(node: JSONContent, depth = 0): string {
       const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n')
       return `> [!${tone}]\n${inner.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')}`
     }
+    case 'annotation': {
+      const title = String(node.attrs?.title ?? '解析')
+      const anchor = node.attrs?.anchor ? String(node.attrs.anchor) : ''
+      const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n')
+      const quote = `> [!NOTE] ${title}\n${inner
+        .split('\n')
+        .map((line) => `> ${line}`.trimEnd())
+        .join('\n')}`
+      return anchor ? `<!-- @${anchor} -->\n\n${quote}` : quote
+    }
     case 'image':
       return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`
     default:
@@ -213,7 +262,11 @@ function blockToMarkdown(node: JSONContent, depth = 0): string {
 /** ProseMirror document → Markdown. Walks our own tree; no HTML round-trip. */
 export function docToMarkdown(doc: JSONContent): string {
   const blocks = (doc.content ?? [])
-    .map((node) => blockToMarkdown(node))
+    .map((node) => {
+      const body = blockToMarkdown(node)
+      const bid = node.attrs?.bid ? String(node.attrs.bid) : ''
+      return bid ? `${body}\n\n<!-- ^${bid} -->` : body
+    })
     .filter((block) => block.trim().length > 0)
   return `${blocks.join('\n\n')}\n`
 }

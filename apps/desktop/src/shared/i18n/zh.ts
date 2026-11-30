@@ -101,6 +101,9 @@ export const zh = {
   'command.toggleSidebar': '显示/隐藏侧栏',
   'command.toggleOutline': '显示/隐藏本页目录',
   'command.toggleRail': '显示/隐藏右侧面板',
+  'command.insertAnnotation': '插入解析',
+  'editor.slash.annotation': '解析',
+  'editor.slash.annotationHint': '为这一段补充说明（可折叠）',
   'command.settings': '快捷键设置…',
 
   'native.about': '关于 {name}',

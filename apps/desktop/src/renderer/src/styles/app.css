@@ -2266,3 +2266,62 @@ body.is-resizing {
 .bubble__chip.is-active {
   box-shadow: 0 0 0 2px var(--nb-color-accent);
 }
+
+/* ---------- annotations (解析) ---------- */
+
+.nb-annotation {
+  margin: 10px 0 14px;
+  border-left: 2px solid var(--nb-color-accent);
+  border-radius: 0 var(--nb-radius-sm) var(--nb-radius-sm) 0;
+  background: var(--nb-color-field);
+}
+
+.nb-annotation__bar {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 10px 5px 8px;
+  text-align: left;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.nb-annotation__chev {
+  flex: 0 0 auto;
+  font-size: var(--nb-font-small);
+  line-height: 1;
+  color: var(--nb-color-text-faint);
+}
+
+.nb-annotation__title {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--nb-color-text);
+}
+
+.nb-annotation__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--nb-color-text-faint);
+}
+
+.nb-annotation__body {
+  max-height: 0;
+  overflow: hidden;
+}
+
+.nb-annotation.is-open .nb-annotation__body,
+.nb-annotation:focus-within .nb-annotation__body {
+  max-height: none;
+  padding: 0 12px 8px 8px;
+}
+
+.nb-annotation__body p {
+  margin: 0 0 6px;
+}
+
+.nb-annotation__body p:last-child {
+  margin-bottom: 0;
+}

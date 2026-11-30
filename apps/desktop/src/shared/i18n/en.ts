@@ -115,6 +115,9 @@ export const en = {
   'command.toggleSidebar': 'Show/hide sidebar',
   'command.toggleOutline': 'Show/hide outline',
   'command.toggleRail': 'Show/hide right panel',
+  'command.insertAnnotation': 'Insert annotation',
+  'editor.slash.annotation': 'Annotation',
+  'editor.slash.annotationHint': 'Explain this block in a collapsible note',
   'command.settings': 'Keyboard shortcuts…',
 
   // ---- native menu ------------------------------------------------------
