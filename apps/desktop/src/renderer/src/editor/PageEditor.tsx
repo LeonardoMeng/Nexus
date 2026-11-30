@@ -1,0 +1,183 @@
+import type { JSX } from 'react'
+import { useEffect, useRef } from 'react'
+import { EditorContent, useEditor, type Editor } from '@tiptap/react'
+import { DragHandle } from '@tiptap/extension-drag-handle-react'
+import { editorExtensions } from './extensions'
+import { docToMarkdown, markdownToHtml } from './markdown'
+import { useApp } from '../store'
+import { SelectionMenu, SlashMenu } from './Menus'
+
+const REMOTE_SRC = /^(?:https?:|data:)/i
+const importsInFlight = new Set<string>()
+
+/**
+ * Remote images are pulled into `images/` in the background; until the download
+ * finishes the node keeps its original URL, so the picture shows immediately.
+ */
+async function localizeRemoteImages(editor: Editor): Promise<void> {
+  const targets: string[] = []
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'image') {
+      const src = String(node.attrs.src ?? '')
+      if (REMOTE_SRC.test(src) && !importsInFlight.has(src)) targets.push(src)
+    }
+    return true
+  })
+
+  for (const url of targets) {
+    importsInFlight.add(url)
+    try {
+      const { relPath } = await window.api.assets.importImage(url)
+      // Re-locate the node: the document may have changed meanwhile.
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'image' && node.attrs.src === url) {
+          editor
+            .chain()
+            .command(({ tr }) => {
+              tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: relPath })
+              return true
+            })
+            .run()
+        }
+        return true
+      })
+    } catch (error) {
+      console.error('[image:import]', error)
+    } finally {
+      importsInFlight.delete(url)
+    }
+  }
+}
+
+interface OutlineEntry {
+  level: number
+  text: string
+}
+
+interface PageEditorProps {
+  relPath: string
+  revision: number
+  markdown: string
+  onChange: (markdown: string) => void
+  onBlocks?: (count: number) => void
+  onOutline?: (items: OutlineEntry[]) => void
+}
+
+function collectOutline(editor: { state: { doc: { forEach: (fn: (node: any) => void) => void; childCount: number } } }): OutlineEntry[] {
+  const items: OutlineEntry[] = []
+  editor.state.doc.forEach((node: any) => {
+    if (node.type?.name === 'heading') {
+      items.push({ level: Number(node.attrs?.level ?? 2), text: node.textContent })
+    }
+  })
+  return items
+}
+
+export function PageEditor({
+  relPath,
+  revision,
+  markdown,
+  onChange,
+  onBlocks,
+  onOutline,
+}: PageEditorProps): JSX.Element {
+  const changeRef = useRef(onChange)
+  changeRef.current = onChange
+  const blocksRef = useRef(onBlocks)
+  blocksRef.current = onBlocks
+  const outlineRef = useRef(onOutline)
+  outlineRef.current = onOutline
+  const editorRef = useRef<Editor | null>(null)
+
+  /** Paste or drop an image → store it under `images/` and insert a reference. */
+  const insertImages = (files: FileList | null | undefined): boolean => {
+    const images = Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
+    if (images.length === 0) return false
+    void (async () => {
+      for (const file of images) {
+        try {
+          const data = await file.arrayBuffer()
+          const { relPath } = await window.api.assets.saveImage(data, file.type || 'image/png')
+          editorRef.current?.chain().focus().setImage({ src: relPath }).run()
+        } catch (error) {
+          console.error('[image]', error)
+        }
+      }
+    })()
+    return true
+  }
+
+  const editor = useEditor(
+    {
+      extensions: editorExtensions,
+      content: markdownToHtml(markdown),
+      editorProps: {
+        attributes: { class: 'doc__body nb-editor', spellcheck: 'true' },
+        handleClick: (_view, _pos, event) => {
+          const anchor = (event.target as HTMLElement | null)?.closest?.('a')
+          const href = anchor?.getAttribute('href') ?? ''
+          if (!href || /^[a-z]+:/i.test(href) || !href.endsWith('.md')) return false
+          void useApp.getState().openPage(decodeURIComponent(href).replace(/^\.\//, ''))
+          return true
+        },
+        handlePaste: (_view, event) => insertImages(event.clipboardData?.files),
+        handleDrop: (_view, event) => insertImages((event as DragEvent).dataTransfer?.files),
+      },
+      onCreate: ({ editor: instance }) => {
+        blocksRef.current?.(instance.state.doc.childCount + 1)
+        outlineRef.current?.(collectOutline(instance))
+        void localizeRemoteImages(instance)
+      },
+      onUpdate: ({ editor: instance }) => {
+        changeRef.current(docToMarkdown(instance.getJSON()))
+        blocksRef.current?.(instance.state.doc.childCount + 1)
+        outlineRef.current?.(collectOutline(instance))
+        void localizeRemoteImages(instance)
+      },
+    },
+    [],
+  )
+
+  useEffect(() => {
+    editorRef.current = editor
+  }, [editor])
+
+  // Load a different page into the same editor instance.
+  useEffect(() => {
+    if (!editor) return
+    const html = markdownToHtml(markdown)
+    editor.commands.setContent(html, { emitUpdate: false })
+    blocksRef.current?.(editor.state.doc.childCount + 1)
+    outlineRef.current?.(collectOutline(editor))
+    // Re-run when the page changes, or when the document was reloaded from disk.
+    // Edits themselves must not clobber the cursor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [relPath, revision, editor])
+
+  return (
+    <>
+      <EditorContent editor={editor} />
+      {editor && (
+        <DragHandle
+          editor={editor}
+          className="drag-handle-wrap"
+          // `left` centres the handle vertically against the hovered block.
+          computePositionConfig={{ placement: 'left', strategy: 'absolute' }}
+        >
+          <div className="drag-handle" title="拖拽移动区块">
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden>
+              <circle cx="3" cy="3" r="1.2" />
+              <circle cx="7" cy="3" r="1.2" />
+              <circle cx="3" cy="8" r="1.2" />
+              <circle cx="7" cy="8" r="1.2" />
+              <circle cx="3" cy="13" r="1.2" />
+              <circle cx="7" cy="13" r="1.2" />
+            </svg>
+          </div>
+        </DragHandle>
+      )}
+      <SelectionMenu editor={editor} />
+      <SlashMenu editor={editor} />
+    </>
+  )
+}

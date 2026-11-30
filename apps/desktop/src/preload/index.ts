@@ -1,0 +1,71 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { DesktopApi } from '../shared/api'
+import type { Locale } from '../shared/i18n'
+
+/**
+ * The renderer never touches Node directly. Everything it may do goes through
+ * this bridge; it is the seam that keeps the UI layer portable.
+ */
+const api: DesktopApi = {
+  platform: process.platform,
+  flags: {
+    tocClosed: process.env.NL_TOC_CLOSED === '1',
+    smallText: process.env.NL_SMALL_TEXT === '1',
+    railClosed: process.env.NL_RAIL_CLOSED === '1',
+    locale: process.env.NL_LOCALE === 'zh' ? 'zh' : process.env.NL_LOCALE === 'en' ? 'en' : null,
+  },
+  versions: {
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+  },
+  workspace: {
+    bootstrap: () => ipcRenderer.invoke('workspace:bootstrap'),
+    open: (path) => ipcRenderer.invoke('workspace:open', path ?? null),
+    onChanged: (callback) => {
+      const listener = (_event: unknown, paths: string[]) => callback(paths)
+      ipcRenderer.on('workspace:changed', listener)
+      return () => ipcRenderer.removeListener('workspace:changed', listener)
+    },
+  },
+  pages: {
+    scan: () => ipcRenderer.invoke('page:scan'),
+    read: (relPath) => ipcRenderer.invoke('page:read', relPath),
+    outline: (relPath) => ipcRenderer.invoke('page:outline', relPath),
+    structure: (relPath) => ipcRenderer.invoke('page:structure', relPath),
+    save: (relPath, document) => ipcRenderer.invoke('page:save', relPath, document),
+    create: (parentRelPath, title) => ipcRenderer.invoke('page:create', parentRelPath, title),
+    createChild: (parentRelPath, title) => ipcRenderer.invoke('page:create-child', parentRelPath, title),
+    rename: (relPath, title) => ipcRenderer.invoke('page:rename', relPath, title),
+    trash: (relPath) => ipcRenderer.invoke('page:trash', relPath),
+    move: (relPath, newParentRelPath, index) =>
+      ipcRenderer.invoke('page:move', relPath, newParentRelPath, index),
+  },
+  assets: {
+    saveImage: (data, mime) => ipcRenderer.invoke('assets:save-image', data, mime),
+    importImage: (url) => ipcRenderer.invoke('assets:import-image', url),
+  },
+  history: {
+    list: (relPath) => ipcRenderer.invoke('history:list', relPath),
+    read: (relPath, id) => ipcRenderer.invoke('history:read', relPath, id),
+    restore: (relPath, id) => ipcRenderer.invoke('history:restore', relPath, id),
+  },
+  search: (query) => ipcRenderer.invoke('search:query', query),
+  app: {
+    rememberPage: (relPath) => ipcRenderer.invoke('app:remember-page', relPath),
+    setKeymap: (keymap) => ipcRenderer.invoke('app:set-keymap', keymap),
+    setLocale: (locale) => ipcRenderer.invoke('app:set-locale', locale),
+    onLocale: (callback) => {
+      const listener = (_event: unknown, locale: Locale) => callback(locale)
+      ipcRenderer.on('app:locale', listener)
+      return () => ipcRenderer.removeListener('app:locale', listener)
+    },
+    onCommand: (callback) => {
+      const listener = (_event: unknown, id: string) => callback(id)
+      ipcRenderer.on('app:command', listener)
+      return () => ipcRenderer.removeListener('app:command', listener)
+    },
+  },
+}
+
+contextBridge.exposeInMainWorld('api', api)

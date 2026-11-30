@@ -1,0 +1,824 @@
+/**
+ * M1 end-to-end check: real filesystem CRUD through the UI.
+ *
+ *   node scripts/e2e.mjs
+ *
+ * Works on a throw-away copy of fixtures/notes so the fixture stays pristine.
+ */
+import path from 'node:path'
+import http from 'node:http'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { _electron as electron } from 'playwright-core'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const workDir = path.join(root, '.cache', 'e2e-workspace')
+const entry = path.join(root, 'apps/desktop', 'out', 'main', 'index.js')
+const START = 'Artificial Intelligence/What is Artificial Intelligence (AI).md'
+
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (ok) {
+    console.log(`  ✓ ${name}`)
+  } else {
+    failures += 1
+    console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+await rm(workDir, { recursive: true, force: true })
+// Fresh profile: localStorage (tabs, keymap, TOC, font size) must not leak
+// between runs or the assertions become order-dependent.
+await rm(path.join(root, '.cache', 'userdata-e2e-run'), { recursive: true, force: true })
+await mkdir(workDir, { recursive: true })
+await cp(path.join(root, 'fixtures', 'notes'), workDir, { recursive: true })
+
+const env = {
+  ...process.env,
+  NODE_ENV: 'production',
+  NL_USER_DATA: path.join(root, '.cache', 'userdata-e2e-run'),
+  NL_WORKSPACE: workDir,
+  NL_START_PAGE: START,
+}
+delete env.ELECTRON_RUN_AS_NODE
+
+const app = await electron.launch({ args: ['--no-sandbox', '--disable-gpu', entry], env })
+const page = await app.firstWindow()
+
+try {
+  await page.waitForSelector('html[data-ready="1"]', { timeout: 20000 })
+  await page.waitForSelector('.treerow', { timeout: 10000 })
+
+  console.log('\n[1] 启动即加载工作区')
+  const rows = await page.locator('.treerow').count()
+  // 20 top-level pages, plus the open page and its outline rows.
+  check(`侧栏渲染 ${rows} 个页面行（≥20）`, rows >= 20, `实际 ${rows}`)
+  check(
+    '默认打开首页',
+    (await page.locator('.doc__title').textContent()) === 'What is Artificial Intelligence (AI)',
+  )
+
+  // Nesting must already be right on the first paint, not after a click.
+  const bootHeading = await page
+    .locator('.toc-heading')
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  const bootPage = await page
+    .locator('.treerow[data-relpath="Artificial Intelligence/What is Artificial Intelligence (AI).md"]')
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  check('首屏标题就缩进在页面下', bootHeading > bootPage, `${bootPage} → ${bootHeading}`)
+  check('正文由 md 渲染', (await page.locator('.doc__body p').count()) > 3)
+
+  console.log('\n[2] 点击页面切换')
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForFunction(
+    () => document.querySelector('.doc__title')?.textContent === 'Git',
+    undefined,
+    { timeout: 5000 },
+  )
+  check('切换到 Git 页', true)
+  check(
+    '面包屑只剩当前页',
+    (await page.locator('.crumbs__item').count()) === 1,
+    `实际 ${await page.locator('.crumbs__item').count()}`,
+  )
+
+  console.log('\n[3] 新建页面（⌘N），文件名跟随标题')
+  const before = (await readdir(workDir)).length
+  await page.keyboard.press('Meta+N')
+  const titleSelected = await page
+    .waitForFunction(() => window.getSelection()?.toString() === 'Untitled', undefined, { timeout: 8000 })
+    .then(() => true)
+    .catch(() => false)
+  check('磁盘上多出一个文件', (await readdir(workDir)).length === before + 1)
+  check('新页面标题已全选，可直接覆盖', titleSelected)
+  await page.keyboard.type('新建的页面')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  const filesAfterCreate = await readdir(workDir)
+  check('文件名变成标题', filesAfterCreate.includes('新建的页面.md'), filesAfterCreate.join(','))
+  check('不再留下 Untitled.md', !filesAfterCreate.includes('Untitled.md'))
+  const createdBody = await readFile(path.join(workDir, '新建的页面.md'), 'utf8')
+  check('frontmatter 与文件名一致', createdBody.includes('title: 新建的页面'))
+
+  console.log('\n[4] 侧栏双击重命名（同样改文件名）')
+  const newRow = page.locator('.treerow', { hasText: '新建的页面' }).first()
+  await newRow.dblclick()
+  await page.locator('.treerow__input').fill('E2E 重命名')
+  await page.locator('.treerow__input').press('Enter')
+  await page.waitForTimeout(900)
+  const renamedFiles = await readdir(workDir)
+  check('文件再次改名', renamedFiles.includes('E2E 重命名.md'), renamedFiles.join(','))
+  check(
+    '侧栏显示新标题',
+    (await page.locator('.treerow', { hasText: 'E2E 重命名' }).count()) === 1,
+  )
+
+  console.log('\n[5] ⌘K 全文搜索')
+  await page.keyboard.press('Meta+K')
+  await page.waitForSelector('.palette__input', { timeout: 5000 })
+  await page.locator('.palette__input').fill('spam')
+  await page.waitForFunction(
+    () => {
+      const first = document.querySelector('.palette__title')?.textContent ?? ''
+      return document.querySelectorAll('.palette__row').length > 0 && first.includes('Artificial Intelligence')
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const hitTitles = await page.locator('.palette__title').allTextContents()
+  check('正文命中被搜出来', hitTitles.some((t) => t.includes('Artificial Intelligence')))
+  await page.locator('.palette__input').press('Enter')
+  const opened = await page
+    .waitForFunction(
+      () => document.querySelector('.doc__title')?.textContent?.includes('Artificial Intelligence'),
+      undefined,
+      { timeout: 5000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  check('回车打开命中页', opened)
+
+  console.log('\n[6] 拖拽排序')
+  const orderBefore = (await readdir(workDir)).filter((f) => f.endsWith('.md')).sort()
+  let treeText = await page.locator('.treerow__title').allTextContents()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (treeText.indexOf('LangChain') < treeText.indexOf('Data Science')) break
+    await page
+      .locator('.treerow', { hasText: 'LangChain' })
+      .first()
+      .dragTo(page.locator('.treerow', { hasText: 'Data Science' }).first(), {
+        targetPosition: { x: 40, y: 2 },
+      })
+    await page.waitForTimeout(700)
+    treeText = await page.locator('.treerow__title').allTextContents()
+  }
+  check(
+    'LangChain 排到 Data Science 之前',
+    treeText.indexOf('LangChain') < treeText.indexOf('Data Science'),
+    treeText.slice(0, 3).join(' | '),
+  )
+  const orderAfter = (await readdir(workDir)).filter((f) => f.endsWith('.md')).sort()
+  check('磁盘顺序未变（只改 order 字段）', orderBefore.join() === orderAfter.join())
+
+  console.log('\n[7] 编辑器写回 markdown')
+  const aiFolder = page.locator('.treerow', { hasText: 'Artificial Intelligence' }).first()
+  // The folder may already be expanded (opening a child page reveals it).
+  if ((await page.locator('.treerow', { hasText: 'What is Artificial Intelligence (AI)' }).count()) === 0) {
+    await aiFolder.hover()
+    await aiFolder.locator('.treerow__chevron').click()
+    await page.waitForTimeout(300)
+  }
+  await page.locator('.treerow', { hasText: 'What is Artificial Intelligence (AI)' }).first().click()
+  await page.waitForFunction(
+    () => document.querySelector('.doc__title')?.textContent === 'What is Artificial Intelligence (AI)',
+    undefined,
+    { timeout: 5000 },
+  )
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 编辑器输入测试')
+  const articlePath = path.join(workDir, START)
+  let edited = ''
+  for (let i = 0; i < 30; i += 1) {
+    edited = await readFile(articlePath, 'utf8').catch(() => '')
+    if (edited.includes('编辑器输入测试')) break
+    await page.waitForTimeout(100)
+  }
+  check('输入内容落盘', edited.includes('编辑器输入测试'))
+  check('标题 frontmatter 未丢', edited.includes('title: What is Artificial Intelligence (AI)'))
+  check('二级标题保留', edited.includes('## Real-World Example: How AI Makes a Decision'))
+  check('三级标题保留', edited.includes('### 1. Machine Learning (ML)'))
+  check('无序列表保留', edited.includes('- Simulates human intelligence through learning and reasoning.'))
+  check('有序列表 + 粗体保留', edited.includes('1. **Input**: An email arrives.'))
+  check('引用块保留', edited.includes('> Email Received → Analyze Data → Identify Patterns'))
+  check('链接保留', edited.includes('https://www.geeksforgeeks.org/artificial-intelligence/what-is-artificial-intelligence-ai/'))
+
+  console.log('\n[8] 斜杠菜单与浮动工具条')
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(300)
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/h2')
+  await page.waitForTimeout(300)
+  check('斜杠菜单出现', (await page.locator('.slash').count()) === 1)
+  const slashTitles = await page.locator('.slash__name').allTextContents()
+  check('输入 /h2 过滤出 Heading 2', slashTitles.includes('Heading 2'), slashTitles.join(','))
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('自动生成的小节')
+  await page
+    .waitForFunction(() => document.querySelectorAll('.nb-editor h2').length === 1, undefined, {
+      timeout: 5000,
+    })
+    .catch(() => {})
+
+  check('编辑器里出现 h2', (await page.locator('.nb-editor h2').count()) === 1)
+  let gitBody = ''
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    gitBody = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+    if (gitBody.includes('## 自动生成的小节')) break
+    await page.waitForTimeout(100)
+  }
+  check('markdown 落成 ## 标题', gitBody.includes('## 自动生成的小节'), gitBody.slice(-60))
+
+  await page.keyboard.press('Shift+Home')
+  await page.waitForTimeout(300)
+  check('选中文字出现浮动工具条', (await page.locator('.bubble').count()) === 1)
+  await page.locator('.bubble__btn').first().click()
+  await page.waitForTimeout(900)
+  check('点 B 变粗体', (await page.locator('.nb-editor h2 strong').count()) === 1)
+
+  console.log('\n[9] 外部改动自动同步')
+  // The page open right now is Git.md (from the previous section).
+  const gitPath = path.join(workDir, 'Git.md')
+  const diskBefore = await readFile(gitPath, 'utf8')
+  await writeFile(gitPath, diskBefore.replace('占位内容', '外部改动'), 'utf8')
+  const synced = await page
+    .waitForFunction(
+      () => document.querySelector('.nb-editor')?.textContent?.includes('外部改动'),
+      undefined,
+      { timeout: 6000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  check('磁盘改动被监听到并刷新正文', synced)
+  check(
+    '未保存的本地内容没有被静默覆盖',
+    (await page.locator('.banner').count()) === 0,
+  )
+
+  console.log('\n[10] 版本历史与恢复')
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForFunction(
+    () => document.querySelector('.doc__title')?.textContent === 'Git',
+    undefined,
+    { timeout: 5000 },
+  )
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 历史A')
+  await page.waitForTimeout(900)
+  await page.keyboard.type(' 历史B')
+  await page.waitForTimeout(900)
+
+  await page.locator('.pageheader__actions [aria-label="More"]').click()
+  await page.locator('.pagemenu__item', { hasText: 'Version history' }).click()
+  await page.waitForSelector('.history__row', { timeout: 5000 })
+  const historyRows = await page.locator('.history__row').count()
+  check(`历史面板有 ${historyRows} 个版本`, historyRows >= 1)
+
+  await page.locator('.history__row').first().click()
+  await page.waitForSelector('.history__code', { timeout: 5000 })
+  const preview = await page.locator('.history__code').textContent()
+  check('预览能读出旧版本内容', (preview ?? '').includes('Git'))
+
+  await page.locator('.doc-empty__btn', { hasText: 'Restore this version' }).click()
+  const restored = await page
+    .waitForFunction(
+      () => {
+        const text = document.querySelector('.nb-editor')?.textContent ?? ''
+        return text.includes('历史A') && !text.includes('历史B')
+      },
+      undefined,
+      { timeout: 6000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  check('恢复后回到旧版本（B 被回滚）', restored)
+  const diskAfter = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  check('恢复也写回了磁盘', diskAfter.includes('历史A') && !diskAfter.includes('历史B'))
+
+  console.log('\n[11] 崩溃草稿恢复')
+  await page.evaluate(() => {
+    localStorage.setItem('nl:draft:Git.md', JSON.stringify({ markdown: '断电前没保存的内容', at: Date.now() }))
+  })
+  await page.locator('.treerow', { hasText: 'Data Science' }).first().click()
+  await page.waitForTimeout(300)
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(600)
+  const bannerText = await page.locator('.banner').textContent().catch(() => '')
+  check('打开页面时发现草稿并提示', (bannerText ?? '').includes('draft'), bannerText ?? '<no banner>')
+  await page.locator('.banner__action', { hasText: 'Restore draft' }).click()
+  const draftApplied = await page
+    .waitForFunction(
+      () => document.querySelector('.nb-editor')?.textContent?.includes('断电前没保存的内容'),
+      undefined,
+      { timeout: 5000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  check('草稿内容被放回编辑器', draftApplied)
+  await page.waitForTimeout(900)
+  check(
+    '恢复后随即落盘',
+    (await readFile(path.join(workDir, 'Git.md'), 'utf8')).includes('断电前没保存的内容'),
+  )
+
+  console.log('\n[12] 块拖拽手柄')
+  await page.keyboard.press('Meta+N')
+  await page.waitForSelector('.treerow__input', { timeout: 3000 }).catch(() => {})
+  await page.locator('.treerow__input').press('Escape').catch(() => {})
+  await page.waitForTimeout(500)
+  await page.locator('.nb-editor').click()
+  await page.keyboard.type('区块一')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('区块二')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('区块三')
+  await page.waitForTimeout(900)
+
+  const blocks = page.locator('.nb-editor > p')
+  const orderBeforeDrag = await blocks.allTextContents()
+  check('新建了三个段落', orderBeforeDrag.length === 3, orderBeforeDrag.join(' | '))
+
+  await blocks.first().hover()
+  await page.waitForTimeout(300)
+  check('悬停出现拖拽手柄', (await page.locator('.drag-handle').count()) === 1)
+
+  // HTML5 drag-and-drop from a synthetic drag is occasionally dropped by
+  // Chromium; retry a couple of times before calling it a failure.
+  let orderAfterDrag = await blocks.allTextContents()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (orderAfterDrag[0] !== '区块一') break
+    await blocks.first().hover()
+    await page.waitForTimeout(250)
+    const handleBox = await page.locator('.drag-handle').first().boundingBox()
+    const lastBox = await blocks.last().boundingBox()
+    if (!handleBox || !lastBox) break
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(handleBox.x + 8, handleBox.y + 40, { steps: 6 })
+    await page.mouse.move(lastBox.x + 24, lastBox.y + lastBox.height - 2, { steps: 12 })
+    await page.mouse.up()
+    await page.waitForTimeout(800)
+    orderAfterDrag = await blocks.allTextContents()
+  }
+  check(
+    '拖拽改变了块顺序',
+    orderAfterDrag[0] !== '区块一' && orderAfterDrag.includes('区块一'),
+    orderAfterDrag.join(' | '),
+  )
+  // A drop can land inside a paragraph and split it, so assert on content
+  // survival rather than on an exact block count.
+  const joinedAfterDrag = orderAfterDrag.join(' ')
+  check(
+    '三个块都没丢',
+    joinedAfterDrag.includes('区块一') &&
+      joinedAfterDrag.includes('区块二') &&
+      joinedAfterDrag.includes('区块三'),
+    joinedAfterDrag,
+  )
+
+  const draggedFile = (await readdir(workDir)).filter((f) => f.startsWith('Untitled'))
+  check('拖拽结果进入新页面文件', draggedFile.length >= 1)
+
+  console.log('\n[13] Callout 区块')
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/callout')
+  await page.waitForSelector('.slash', { timeout: 3000 })
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('这是一条标注')
+  await page.waitForTimeout(900)
+  check('编辑器里出现 callout', (await page.locator('.nb-callout').count()) === 1)
+  let allMarkdown = ''
+  for (const file of (await readdir(workDir)).filter((name) => name.endsWith('.md'))) {
+    allMarkdown += await readFile(path.join(workDir, file), 'utf8')
+  }
+  check('落盘为 GitHub alert 语法', allMarkdown.includes('> [!NOTE]'))
+  check('标注正文写进去了', allMarkdown.includes('这是一条标注'))
+
+  // Re-open it: the alert syntax must parse back into a callout block.
+  await page.locator('.treerow', { hasText: 'Data Science' }).first().click()
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Meta+K')
+  await page.waitForSelector('.palette__input', { timeout: 3000 })
+  await page.locator('.palette__input').fill('这是一条标注')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.palette__row').length > 0,
+    undefined,
+    { timeout: 5000 },
+  )
+  await page.locator('.palette__input').press('Enter')
+  await page.waitForTimeout(800)
+  check('重新打开后仍是 callout（解析往返）', (await page.locator('.nb-callout').count()) === 1)
+
+  console.log('\n[14] 侧栏目录与标题层级')
+  check('目录栏默认关闭', (await page.locator('.toc-column').count()) === 0)
+
+  await page.locator('.treerow', { hasText: 'What is Artificial Intelligence (AI)' }).first().click()
+  await page.waitForTimeout(600)
+  const headingRows = await page.locator('.toc-heading').count()
+  check(`侧栏里列出当前页 ${headingRows} 个标题`, headingRows >= 4, String(headingRows))
+  check(
+    '标题层级用 H1/H2/H3 标签区分',
+    (await page.locator('.toc-heading__tag').allTextContents()).every((tag) => /^H[1-4]$/.test(tag)),
+  )
+
+  const scrollBeforeHeading = await page.evaluate(
+    () => document.querySelector('.docscroll')?.scrollTop ?? 0,
+  )
+  await page.locator('.toc-heading').last().click()
+  await page.waitForTimeout(800)
+  const scrollAfterHeading = await page.evaluate(
+    () => document.querySelector('.docscroll')?.scrollTop ?? 0,
+  )
+  check('点标题跳转过去', scrollAfterHeading > scrollBeforeHeading, `${scrollBeforeHeading} → ${scrollAfterHeading}`)
+
+  await page.locator('.pageheader__actions [aria-label="More"]').click()
+  await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
+  await page.waitForTimeout(300)
+  check('展开外观与布局面板', (await page.locator('.switch').count()) === 2, String(await page.locator('.switch').count()))
+  await page.locator('.pagemenu__item', { hasText: 'Table of contents' }).click()
+  await page.waitForTimeout(300)
+  check('开关能打开目录栏', (await page.locator('.toc-column').count()) === 1)
+  check('目录栏列出条目', (await page.locator('.toc__item').count()) >= 4)
+  await page.locator('.pagemenu__item', { hasText: 'Table of contents' }).click()
+  await page.waitForTimeout(300)
+  check('开关能关掉目录栏', (await page.locator('.toc-column').count()) === 0)
+
+  const bodySize = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector('.nb-editor')).fontSize)
+  await page.locator('.segmented__item', { hasText: 'Large' }).click()
+  await page.waitForTimeout(300)
+  check('字号预设：大', (await bodySize()) === '18px', await bodySize())
+  await page.locator('.segmented__item', { hasText: 'Small' }).click()
+  await page.waitForTimeout(300)
+  check('字号预设：小', (await bodySize()) === '14px', await bodySize())
+  await page.locator('.segmented__item', { hasText: 'Default' }).click()
+  await page.waitForTimeout(300)
+  check('字号预设：默认', (await bodySize()) === '16px', await bodySize())
+
+  await page.mouse.click(700, 900)
+  await page.waitForTimeout(200)
+
+  console.log('\n[15] 子页面与层级')
+  await page.locator('.treerow', { hasText: 'LangChain' }).first().click()
+  await page.waitForTimeout(400)
+  await page.keyboard.press('Meta+Shift+N')
+  await page.waitForTimeout(1000)
+  const langchainFiles = await readdir(path.join(workDir, 'LangChain')).catch(() => [])
+  check(
+    '普通页面被转换成文件夹页（_index.md）',
+    langchainFiles.includes('_index.md'),
+    langchainFiles.join(','),
+  )
+  check(
+    '子页面的 md 落在父级目录里',
+    langchainFiles.some((name) => name.endsWith('.md') && name !== '_index.md'),
+    langchainFiles.join(','),
+  )
+  const rowsWithChild = await page.locator('.treerow__title').allTextContents()
+  check(
+    '侧栏里子页面排在父级之后（层级展开）',
+    rowsWithChild.indexOf('Untitled') > rowsWithChild.indexOf('LangChain'),
+    rowsWithChild.slice(0, 4).join(' | '),
+  )
+  const childPadding = await page
+    .locator('.treerow', { hasText: 'Untitled' })
+    .first()
+    .evaluate((el) => getComputedStyle(el).paddingLeft)
+  check('子页面有层级缩进', childPadding !== '8px', childPadding)
+
+  await page.keyboard.type('子页面A')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1000)
+  const renamedChild = await readdir(path.join(workDir, 'LangChain'))
+  check('子页面文件跟随标题', renamedChild.includes('子页面A.md'), renamedChild.join(','))
+
+  console.log('\n[16] 快捷键自定义')
+  await page.keyboard.press('Meta+,')
+  await page.waitForSelector('.settings', { timeout: 5000 })
+  const labels = await page.locator('.settings__label').allTextContents()
+  check(`设置面板列出 ${labels.length} 个命令`, labels.includes('Search pages'), labels.join(','))
+
+  const searchKey = page.locator('.settings__row', { hasText: 'Search pages' }).locator('.settings__key')
+  check('默认是 ⌘K', (await searchKey.textContent()) === '⌘K')
+  await searchKey.click()
+  await page.keyboard.press('Meta+Shift+F')
+  await page.waitForTimeout(300)
+  check('重新绑定生效', (await searchKey.textContent()) === '⌘⇧F')
+
+  const menuAccel = await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()
+      ?.items.flatMap((item) => item.submenu?.items ?? [])
+      .find((item) => item?.label === 'Search pages')?.accelerator,
+  )
+  check('原生菜单里的快捷键同步了', menuAccel === 'CmdOrCtrl+Shift+F', String(menuAccel))
+
+  await page.locator('.settings__done').click()
+  await page.waitForTimeout(200)
+  await page.keyboard.press('Meta+K')
+  await page.waitForTimeout(300)
+  check('旧快捷键失效', (await page.locator('.palette').count()) === 0)
+  await page.keyboard.press('Meta+Shift+F')
+  await page.waitForTimeout(400)
+  check('新快捷键可用', (await page.locator('.palette').count()) === 1)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('Meta+,')
+  await page.waitForSelector('.settings', { timeout: 5000 })
+  await page.locator('.settings__link', { hasText: 'Restore defaults' }).click()
+  await page.waitForTimeout(300)
+  check(
+    '恢复默认设置',
+    (await page.locator('.settings__row', { hasText: 'Search pages' }).locator('.settings__key').textContent()) ===
+      '⌘K',
+  )
+  await page.locator('.settings__done').click()
+
+  console.log('\n[17] 多标签页')
+  const tabTitles = () => page.locator('.tab__title').allTextContents()
+  check('初始只有一个标签', (await page.locator('.tab').count()) === 1, (await tabTitles()).join(' | '))
+
+  await page.keyboard.press('Meta+T')
+  await page.waitForTimeout(900)
+  check('⌘T 新开一个标签', (await page.locator('.tab').count()) === 2)
+  await page.keyboard.type('第二个标签')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  check('标签标题跟着页面标题变', (await tabTitles()).includes('第二个标签'), (await tabTitles()).join(' | '))
+
+  await page.locator('.tab').first().click()
+  await page.waitForTimeout(600)
+  check(
+    '点标签切回上一页',
+    (await page.locator('.doc__title').textContent()) !== '第二个标签',
+    await page.locator('.doc__title').textContent(),
+  )
+
+  const beforeSidebarClick = await page.locator('.tab').count()
+  await page.locator('.treerow', { hasText: 'Data Science' }).first().click()
+  await page.waitForTimeout(600)
+  check(
+    '侧栏点击复用当前标签而不是新开',
+    (await page.locator('.tab').count()) === beforeSidebarClick,
+    `${beforeSidebarClick} → ${await page.locator('.tab').count()}`,
+  )
+
+  await page.keyboard.press('Meta+W')
+  await page.waitForTimeout(700)
+  check('⌘W 关闭当前标签', (await page.locator('.tab').count()) === beforeSidebarClick - 1)
+
+  // Close everything: the editor should fall back to the empty state.
+  while ((await page.locator('.tab').count()) > 0) {
+    await page.locator('.tab--active .tab__close').click()
+    await page.waitForTimeout(500)
+  }
+  check('全部关闭后显示空状态', (await page.locator('.doc-empty').count()) === 1)
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(600)
+  check('从侧栏重新打开会新建标签', (await page.locator('.tab').count()) === 1)
+
+  console.log('\n[18] 粘贴图片')
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(600)
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.evaluate(async (base64) => {
+    const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob()
+    const file = new File([blob], 'clip.png', { type: 'image/png' })
+    const transfer = new DataTransfer()
+    transfer.items.add(file)
+    document
+      .querySelector('.nb-editor')
+      ?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }),
+      )
+  }, 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFElEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC')
+  await page.waitForTimeout(1500)
+
+  const imageFiles = await readdir(path.join(workDir, 'images')).catch(() => [])
+  check('图片落盘到顶层 images/ 目录', imageFiles.length === 1, imageFiles.join(','))
+  check('编辑器里出现图片', (await page.locator('.nb-editor img').count()) === 1)
+  const imageLoaded = await page.evaluate(() => {
+    const img = document.querySelector(".nb-editor img")
+    return img ? { src: img.getAttribute('src'), width: img.naturalWidth } : null
+  })
+  check(
+    '图片通过 nlfile:// 加载成功',
+    (imageLoaded?.width ?? 0) > 0,
+    JSON.stringify(imageLoaded),
+  )
+  await page.waitForTimeout(900)
+  const gitWithImage = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  check('markdown 用相对路径引用', /!\[[^\]]*\]\(images\/[a-f0-9]+\.png\)/.test(gitWithImage), gitWithImage.slice(-80))
+
+  // Remote images must be pulled into images/ instead of staying a URL.
+  const remotePng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAIAAAACDbGyAAAAFElEQVR4nGO0qbjDgASYGFABqXwAeyABmmliJrUAAAAASUVORK5CYII=',
+    'base64',
+  )
+  const server = http.createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'image/png' })
+    response.end(remotePng)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = server.address().port
+
+  // Re-focus the editor: after an image paste the selection is a node selection.
+  await page.locator('.nb-editor > *').last().click()
+  await page.keyboard.press('End')
+  await page.evaluate((url) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/html', `<p><img src="${url}"></p>`)
+    document
+      .querySelector('.nb-editor')
+      ?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }),
+      )
+  }, `http://127.0.0.1:${port}/remote.png`)
+  await page.waitForTimeout(2500)
+  server.close()
+
+  const imagesAfterRemote = await readdir(path.join(workDir, 'images')).catch(() => [])
+  check('远程图片被下载到 images/', imagesAfterRemote.length === 2, imagesAfterRemote.join(','))
+  await page.waitForTimeout(900)
+  const mdWithRemote = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  check(
+    '正文里不留远程 URL',
+    !mdWithRemote.includes('127.0.0.1') && (mdWithRemote.match(/\]\(images\//g) ?? []).length === 2,
+    mdWithRemote.slice(-120),
+  )
+
+  console.log('\n[19] 页面块与父级标题')
+  // Deterministic setup: a fresh page with one heading and one child page.
+  await page.keyboard.press('Meta+N')
+  await page.waitForTimeout(900)
+  await page.keyboard.type('父页面')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+
+  await page.locator('.nb-editor').click()
+  await page.keyboard.type('# 小节')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/page')
+  await page.waitForSelector('.slash', { timeout: 5000 })
+  check('斜杠菜单里有页面块', (await page.locator('.slash__name').allTextContents()).includes('Page'))
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1400)
+  check('创建了子页面并插入链接', (await page.locator('.nb-editor a[href$=".md"]').count()) === 1)
+
+  const parentRow = page.locator('.treerow', { hasText: '父页面' }).first()
+  const rowIndent = await parentRow.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  const headingIndent = await page
+    .locator('.toc-heading')
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  check(
+    '标题只比页面深一档缩进',
+    headingIndent - rowIndent > 0 && headingIndent - rowIndent <= 22,
+    `${rowIndent} → ${headingIndent}`,
+  )
+  check('父页面标题显示在树里', (await page.locator('.toc-heading').count()) >= 1)
+
+  const headingIndentNow = await page
+    .locator('.toc-heading')
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  const childIndentNow = await page
+    .locator('.treerow[data-relpath="父页面/Untitled.md"]')
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  check(
+    '子页面缩进在标题下面',
+    childIndentNow > headingIndentNow,
+    `title ${headingIndentNow} → child ${childIndentNow}`,
+  )
+
+  // Renaming the subpage must rewrite the link that anchors it in the outline.
+  const childRow = page.locator('.treerow[data-relpath="父页面/Untitled.md"]')
+  await childRow.dblclick()
+  await page.locator('.treerow__input').fill('子页改名')
+  await page.locator('.treerow__input').press('Enter')
+  await page.waitForTimeout(1200)
+  const parentMarkdown = await readFile(path.join(workDir, '父页面/_index.md'), 'utf8')
+  check(
+    '重命名后父页面里的链接同步更新',
+    parentMarkdown.includes('父页面/子页改名.md') && !parentMarkdown.includes('父页面/Untitled.md'),
+    parentMarkdown.slice(-80),
+  )
+  const renamedIndent = await page
+    .locator('.treerow[data-relpath="父页面/子页改名.md"]')
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  check('改名后仍然挂在标题下', renamedIndent > headingIndentNow, String(renamedIndent))
+
+  // Double-clicking the row also opened it; go back to the parent.
+  await page.locator('.treerow[data-relpath="父页面"]').click()
+  await page.waitForTimeout(700)
+  await page.locator('.nb-editor a[href$=".md"]').first().click()
+  await page.waitForFunction(
+    () => document.querySelector('.doc__title')?.textContent === '子页改名',
+    undefined,
+    { timeout: 5000 },
+  )
+  check('点内部链接跳到子页面', true)
+  check('父级标题没有跟着消失', (await page.locator('.toc-heading').count()) >= 1)
+
+  console.log('\n[20] 三栏与分栏拖拽')
+  check('右栏默认关闭', (await page.locator('.panelrail').count()) === 0)
+  await page.keyboard.press('Meta+Shift+R')
+  await page.waitForTimeout(400)
+  check('⌘⇧R 打开右栏', (await page.locator('.panelrail').count()) === 1)
+
+  const sidebarWidthBefore = await page
+    .locator('.sidebar')
+    .evaluate((el) => el.getBoundingClientRect().width)
+  const handles = await page.locator('.splitter').evaluateAll((els) =>
+    els.map((el) => {
+      const rect = el.getBoundingClientRect()
+      return { x: rect.x, width: rect.width }
+    }),
+  )
+  check('出现两个拖拽把手', handles.length === 2, String(handles.length))
+
+  await page.mouse.move(handles[0].x + handles[0].width / 2, 600)
+  await page.mouse.down()
+  await page.mouse.move(handles[0].x + handles[0].width / 2 + 60, 600, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+  const sidebarWidthAfter = await page
+    .locator('.sidebar')
+    .evaluate((el) => el.getBoundingClientRect().width)
+  check(
+    '拖拽能调整左栏宽度',
+    sidebarWidthAfter > sidebarWidthBefore + 30,
+    `${sidebarWidthBefore} → ${sidebarWidthAfter}`,
+  )
+
+  const railWidthBefore = await page
+    .locator('.panelrail')
+    .evaluate((el) => el.getBoundingClientRect().width)
+  const railHandle = handles[1]
+  await page.mouse.move(railHandle.x + railHandle.width / 2, 600)
+  await page.mouse.down()
+  await page.mouse.move(railHandle.x + railHandle.width / 2 - 50, 600, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+  const railWidthAfter = await page
+    .locator('.panelrail')
+    .evaluate((el) => el.getBoundingClientRect().width)
+  check(
+    '拖拽能调整右栏宽度',
+    railWidthAfter > railWidthBefore + 20,
+    `${railWidthBefore} → ${railWidthAfter}`,
+  )
+
+  check(
+    '宽度写进 localStorage',
+    (await page.evaluate(() => localStorage.getItem('nl:layout')))?.includes('railWidth') === true,
+  )
+
+  await page.keyboard.press('Meta+Shift+R')
+  await page.waitForTimeout(300)
+  check('再按一次关闭右栏', (await page.locator('.panelrail').count()) === 0)
+
+  console.log('\n[21] 中英文切换')
+  await page.locator('.pageheader__actions [aria-label="More"]').click()
+  await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
+  await page.waitForTimeout(300)
+  await page.locator('.segmented__item', { hasText: '中文' }).click()
+  await page.waitForTimeout(500)
+
+  check(
+    '界面切到中文',
+    ((await page.locator('.search__label').textContent()) ?? '').includes('搜索或提问'),
+    await page.locator('.search__label').textContent(),
+  )
+  const menuZh = await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.items.map((item) => item.label).join(','),
+  )
+  check('原生菜单同步成中文', (menuZh ?? '').includes('文件') && (menuZh ?? '').includes('显示'), menuZh)
+  check(
+    'html lang 同步',
+    (await page.evaluate(() => document.documentElement.lang)) === 'zh-CN',
+  )
+
+  await page.locator('.segmented__item', { hasText: 'English' }).click()
+  await page.waitForTimeout(500)
+  check(
+    '切回英文',
+    ((await page.locator('.search__label').textContent()) ?? '').includes('Search or ask'),
+  )
+  await page.mouse.click(700, 900)
+  await page.waitForTimeout(200)
+
+  console.log('\n[22] 删除页面')
+  const delRow = page.locator('.treerow', { hasText: 'E2E 重命名' }).first()
+  await delRow.hover()
+  await delRow.locator('.treerow__more').click({ force: true })
+  await page.waitForTimeout(700)
+  const left = await readdir(workDir)
+  check('文件已移除', !left.includes('E2E 重命名.md'), left.join(','))
+  check('侧栏不再显示', (await page.locator('.treerow', { hasText: 'E2E 重命名' }).count()) === 0)
+} catch (error) {
+  failures += 1
+  console.error('\n未捕获错误:', error.message)
+  await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
+} finally {
+  await app.close()
+}
+
+console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
+process.exit(failures === 0 ? 0 : 1)

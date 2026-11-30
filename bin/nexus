@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Launch Nexus from anywhere:  nexus
+set -euo pipefail
+
+# Some tools export this; Electron would then run as plain Node.
+unset ELECTRON_RUN_AS_NODE
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/apps/desktop/out/main/index.js"
+ELECTRON="$ROOT/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+
+if [ ! -x "$ELECTRON" ]; then
+  echo "Electron 二进制缺失，正在安装…"
+  (cd "$ROOT" && node node_modules/electron/install.js)
+fi
+
+# Rebuild only when sources changed since the last build.
+if [ ! -f "$OUT" ] || [ -n "$(find "$ROOT/apps/desktop/src" "$ROOT/packages" -newer "$OUT" \( -name '*.ts' -o -name '*.tsx' -o -name '*.css' \) -print -quit 2>/dev/null)" ]; then
+  echo "构建中…"
+  (cd "$ROOT" && npm run build >/dev/null)
+fi
+
+exec "$ELECTRON" "$OUT" "$@"

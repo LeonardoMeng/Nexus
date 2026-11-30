@@ -1,0 +1,26 @@
+{
+  "name": "nexus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nexus — a file-system-first markdown workspace",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "node node_modules/electron/install.js",
+    "dev": "npm run dev --workspace @nl/desktop",
+    "build": "npm run build --workspace @nl/desktop",
+    "start": "npm run start --workspace @nl/desktop",
+    "typecheck": "npm run typecheck --workspace @nl/desktop",
+    "capture": "node scripts/capture.mjs",
+    "visual": "npm run build && node scripts/capture.mjs && python3 scripts/diff.py",
+    "lint:tokens": "node scripts/lint-tokens.mjs",
+    "check": "npm run typecheck && npm run lint:tokens",
+    "e2e": "node scripts/e2e.mjs",
+    "seed": "node scripts/seed-fixture.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

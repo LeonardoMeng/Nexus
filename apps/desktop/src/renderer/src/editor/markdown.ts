@@ -1,0 +1,205 @@
+import { marked } from 'marked'
+import type { JSONContent } from '@tiptap/core'
+
+marked.setOptions({ gfm: true, breaks: false })
+
+/**
+ * Markdown → HTML for TipTap's parser.
+ *
+ * `marked` produces standard GFM; TipTap's task list expects its own
+ * `data-type` attributes, so the HTML is normalised through the DOM.
+ */
+export function markdownToHtml(markdown: string): string {
+  const html = (marked.parse(markdown, { async: false }) as string).replace(
+    /==([^=<>]+)==/g,
+    '<mark>$1</mark>',
+  )
+  if (typeof DOMParser === 'undefined') return html
+
+  const parsed = new DOMParser().parseFromString(html, 'text/html')
+
+  // GitHub alerts → callout blocks.
+  for (const quote of Array.from(parsed.querySelectorAll('blockquote'))) {
+    const first = quote.querySelector('p')
+    const marker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(first?.textContent ?? '')
+    if (!first || !marker) continue
+    const tone = marker[1].toLowerCase() === 'caution' ? 'warning' : marker[1].toLowerCase()
+    const callout = parsed.createElement('div')
+    callout.setAttribute('data-callout', '')
+    callout.setAttribute('data-tone', tone)
+    callout.setAttribute('data-emoji', tone === 'note' ? '💡' : tone === 'tip' ? '✅' : tone === 'important' ? '📌' : '⚠️')
+    first.textContent = first.textContent.replace(marker[0], '').trim()
+    while (first.firstChild) callout.appendChild(first.firstChild)
+    const rest = Array.from(quote.children).filter((child) => child !== first)
+    for (const child of rest) {
+      const wrapper = parsed.createElement('p')
+      wrapper.textContent = child.textContent
+      callout.appendChild(wrapper)
+    }
+    quote.replaceWith(callout)
+  }
+  for (const input of Array.from(parsed.querySelectorAll('li > input[type="checkbox"]'))) {
+    const item = input.parentElement
+    const list = item?.parentElement
+    if (!item || !list || list.tagName !== 'UL') continue
+    list.setAttribute('data-type', 'taskList')
+    item.setAttribute('data-type', 'taskItem')
+    item.setAttribute('data-checked', String((input as HTMLInputElement).checked))
+    input.remove()
+  }
+  return parsed.body.innerHTML
+}
+
+// ------------------------------------------------------------ serialisation
+
+const ESCAPE_RE = /([\\`])/g
+
+function escapeText(text: string): string {
+  return text.replace(ESCAPE_RE, '\\$1')
+}
+
+function applyMarks(text: string, marks: NonNullable<JSONContent['marks']>): string {
+  const has = (type: string) => marks.some((mark) => mark.type === type)
+  if (has('code')) return `\`${text}\``
+
+  let out = text
+  if (has('bold')) out = `**${out}**`
+  if (has('italic')) out = `*${out}*`
+  if (has('strike')) out = `~~${out}~~`
+  if (has('underline')) out = `<u>${out}</u>`
+  if (has('highlight')) out = `==${out}==`
+
+  const link = marks.find((mark) => mark.type === 'link')
+  if (link?.attrs?.href) {
+    const href = String(link.attrs.href)
+    // CommonMark requires <…> around destinations containing spaces.
+    const destination = /[\s()<>]/.test(href) ? `<${href}>` : href
+    out = `[${out}](${destination})`
+  }
+  return out
+}
+
+function inlineToMarkdown(nodes: JSONContent[] | undefined): string {
+  if (!nodes) return ''
+  return nodes
+    .map((node) => {
+      if (node.type === 'text') {
+        const text = escapeText(node.text ?? '')
+        return node.marks?.length ? applyMarks(text, node.marks) : text
+      }
+      if (node.type === 'hardBreak') return '  \n'
+      if (node.type === 'image') {
+        return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`
+      }
+      return ''
+    })
+    .join('')
+}
+
+function indentLines(text: string, prefix: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line.length > 0 ? prefix + line : line))
+    .join('\n')
+}
+
+function listToMarkdown(node: JSONContent, ordered: boolean, depth: number): string {
+  const items = node.content ?? []
+  const pad = '  '.repeat(depth)
+  return items
+    .map((item, index) => {
+      const children = item.content ?? []
+      const isTask = item.type === 'taskItem'
+      const marker = isTask
+        ? `- [${item.attrs?.checked ? 'x' : ' '}] `
+        : ordered
+          ? `${index + 1}. `
+          : '- '
+
+      const blocks: string[] = []
+      let nested = ''
+      for (const child of children) {
+        if (child.type === 'paragraph') {
+          blocks.push(inlineToMarkdown(child.content))
+        } else if (child.type === 'bulletList') {
+          nested += `\n${listToMarkdown(child, false, depth + 1)}`
+        } else if (child.type === 'orderedList') {
+          nested += `\n${listToMarkdown(child, true, depth + 1)}`
+        } else if (child.type === 'taskList') {
+          nested += `\n${listToMarkdown(child, false, depth + 1)}`
+        } else {
+          blocks.push(blockToMarkdown(child, depth + 1))
+        }
+      }
+      const body = blocks.join('\n\n')
+      const lines = body.split('\n')
+      const head = `${pad}${marker}${lines[0] ?? ''}`
+      const rest = lines.slice(1).map((line) => (line ? `${pad}     ${line}` : line))
+      return [head, ...rest].join('\n') + nested
+    })
+    .join('\n')
+}
+
+function tableToMarkdown(node: JSONContent): string {
+  const rows = (node.content ?? []).map((row) =>
+    (row.content ?? []).map((cell) => {
+      const first = cell.content?.[0]
+      const text = inlineToMarkdown(first?.content).replace(/\|/g, '\\|')
+      return text || ' '
+    }),
+  )
+  if (rows.length === 0) return ''
+  const width = Math.max(...rows.map((row) => row.length))
+  const pad = (row: string[]) => Array.from({ length: width }, (_, i) => row[i] ?? ' ')
+  const header = pad(rows[0])
+  const separator = header.map(() => '---')
+  const body = rows.slice(1).map(pad)
+  return [header, separator, ...body].map((row) => `| ${row.join(' | ')} |`).join('\n')
+}
+
+function blockToMarkdown(node: JSONContent, depth = 0): string {
+  switch (node.type) {
+    case 'paragraph':
+      return inlineToMarkdown(node.content)
+    case 'heading': {
+      const level = Number(node.attrs?.level ?? 1)
+      return `${'#'.repeat(level)} ${inlineToMarkdown(node.content)}`
+    }
+    case 'bulletList':
+      return listToMarkdown(node, false, depth)
+    case 'orderedList':
+      return listToMarkdown(node, true, depth)
+    case 'taskList':
+      return listToMarkdown(node, false, depth)
+    case 'blockquote': {
+      const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n\n')
+      return indentLines(inner, '> ')
+    }
+    case 'codeBlock': {
+      const language = String(node.attrs?.language ?? '')
+      const code = (node.content ?? []).map((child) => child.text ?? '').join('')
+      return `\`\`\`${language}\n${code}\n\`\`\``
+    }
+    case 'horizontalRule':
+      return '---'
+    case 'table':
+      return tableToMarkdown(node)
+    case 'callout': {
+      const tone = String(node.attrs?.tone ?? 'note').toUpperCase()
+      const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n')
+      return `> [!${tone}]\n${inner.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')}`
+    }
+    case 'image':
+      return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`
+    default:
+      return inlineToMarkdown(node.content)
+  }
+}
+
+/** ProseMirror document → Markdown. Walks our own tree; no HTML round-trip. */
+export function docToMarkdown(doc: JSONContent): string {
+  const blocks = (doc.content ?? [])
+    .map((node) => blockToMarkdown(node))
+    .filter((block) => block.trim().length > 0)
+  return `${blocks.join('\n\n')}\n`
+}
