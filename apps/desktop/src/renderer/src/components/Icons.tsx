@@ -231,3 +231,28 @@ export function AgentIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+/** Nexus mark: three connected nodes inside a rounded square. */
+export function NexusMark({ size = 26, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 26 26"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="0.5" y="0.5" width="25" height="25" rx="7.5" fill="var(--nb-color-text)" />
+      <path
+        d="M8.6 9.4 17.4 8.6M8.6 9.4 12.6 17.4M17.4 8.6 12.6 17.4"
+        stroke="var(--nb-color-bg-secondary)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <circle cx="8.6" cy="9.4" r="2" fill="var(--nb-color-bg-secondary)" />
+      <circle cx="17.4" cy="8.6" r="2" fill="var(--nb-color-bg-secondary)" />
+      <circle cx="12.6" cy="17.4" r="2" fill="var(--nb-color-bg-secondary)" />
+    </svg>
+  )
+}

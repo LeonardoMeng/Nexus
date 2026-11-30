@@ -12,6 +12,7 @@ import { PageTree } from './PageTree'
 import { ChatPanel } from './ChatPanel'
 import { useApp } from '../store'
 import { useT } from '../i18n'
+import { NexusMark } from './Icons'
 
 export function Sidebar({ width }: { width: number }): JSX.Element {
   const openPalette = useApp((state) => state.openPalette)
@@ -30,6 +31,11 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
   return (
     <aside className="sidebar" style={{ width }}>
       <div className="sidebar__inner">
+        <div className="sidebar__brand">
+          <NexusMark size={26} />
+          <span className="sidebar__brand-name">Nexus</span>
+        </div>
+
         <button className="search" type="button" onClick={() => openPalette(true)}>
         <SearchIcon size={16} />
         <span className="search__label">{t('sidebar.search')}</span>

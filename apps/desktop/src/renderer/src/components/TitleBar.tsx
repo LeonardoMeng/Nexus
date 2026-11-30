@@ -4,7 +4,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
-  InboxIcon,
   PanelLeftIcon,
   PlusIcon,
 } from './Icons'
@@ -33,10 +32,16 @@ export function TitleBar(): JSX.Element {
         >
           <PanelLeftIcon />
         </button>
-        <span className="titlebar__grow" />
-        <button className="iconbtn" title={t('titlebar.inbox')} aria-label={t('titlebar.inbox')}>
-          <InboxIcon />
+        <button
+          className="iconbtn"
+          type="button"
+          title={t('titlebar.newPage')}
+          aria-label={t('titlebar.newPage')}
+          onClick={() => void createPage(null)}
+        >
+          <PlusIcon />
         </button>
+        <span className="titlebar__grow" />
       </div>
 
       <div className="titlebar__tabs">
