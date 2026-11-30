@@ -55,6 +55,11 @@ const api: DesktopApi = {
     rememberPage: (relPath) => ipcRenderer.invoke('app:remember-page', relPath),
     setKeymap: (keymap) => ipcRenderer.invoke('app:set-keymap', keymap),
     setLocale: (locale) => ipcRenderer.invoke('app:set-locale', locale),
+    onFullscreen: (callback) => {
+      const listener = (_event: unknown, fullscreen: boolean) => callback(fullscreen)
+      ipcRenderer.on('app:fullscreen', listener)
+      return () => ipcRenderer.removeListener('app:fullscreen', listener)
+    },
     onLocale: (callback) => {
       const listener = (_event: unknown, locale: Locale) => callback(locale)
       ipcRenderer.on('app:locale', listener)

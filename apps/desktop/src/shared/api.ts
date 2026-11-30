@@ -90,6 +90,7 @@ export interface DesktopApi {
     setKeymap(keymap: Keymap): Promise<void>
     setLocale(locale: Locale): Promise<void>
     onLocale(callback: (locale: Locale) => void): () => void
+    onFullscreen(callback: (fullscreen: boolean) => void): () => void
     onCommand(callback: (id: string) => void): () => void
   }
 }

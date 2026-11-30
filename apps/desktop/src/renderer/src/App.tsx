@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { COMMANDS, matchesAccelerator } from '../../shared/commands'
 import { STYLE_COMMAND_PREFIX } from '../../shared/styles'
 import { applyStylePreset } from './editor/current'
@@ -67,10 +67,13 @@ export function App(): JSX.Element {
   const t = useT()
   const keymap = useApp((state) => state.keymap)
   const textPreset = useApp((state) => state.textPreset)
+  const [fullscreen, setFullscreen] = useState(false)
 
   useEffect(() => {
     applyTextPreset(textPreset)
   }, [textPreset])
+
+  useEffect(() => window.api.app.onFullscreen(setFullscreen), [])
 
   useEffect(() => {
     void boot()
@@ -130,10 +133,15 @@ export function App(): JSX.Element {
   }, [keymap])
 
   return (
-    <div className={`app${sidebarOpen ? '' : ' is-collapsed'}`}>
+    <div
+      className={`app${sidebarOpen ? '' : ' is-collapsed'}${fullscreen ? ' is-fullscreen' : ''}`}
+      // The titlebar's left block mirrors the sidebar, so it has to follow the
+      // dragged width rather than the theme default.
+      style={{ '--nb-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+    >
       <TitleBar />
       <div className="workspace">
-        <Sidebar width={sidebarWidth} />
+        <Sidebar width={sidebarOpen ? sidebarWidth : 0} />
         {sidebarOpen && (
           <Splitter
             value={sidebarWidth}

@@ -31,6 +31,12 @@ export function createMainWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => win.show())
 
+  // macOS hides the traffic lights in fullscreen, so the titlebar must drop the
+  // space it reserves for them.
+  const sendFullscreen = () => win.webContents.send('app:fullscreen', win.isFullScreen())
+  win.on('enter-full-screen', sendFullscreen)
+  win.on('leave-full-screen', sendFullscreen)
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }

@@ -32,6 +32,7 @@ export function TitleBar(): JSX.Element {
         >
           <PanelLeftIcon />
         </button>
+        <span className="titlebar__grow" />
         <button
           className="iconbtn"
           type="button"
@@ -41,7 +42,6 @@ export function TitleBar(): JSX.Element {
         >
           <PlusIcon />
         </button>
-        <span className="titlebar__grow" />
       </div>
 
       <div className="titlebar__tabs">

@@ -50,6 +50,7 @@ kbd {
 /* ---------- shell ---------- */
 
 .app {
+  --nb-traffic-inset: 72px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -86,7 +87,7 @@ kbd {
 
 .titlebar__traffic {
   flex: 0 0 auto;
-  width: 72px;
+  width: var(--nb-traffic-inset);
 }
 
 .titlebar__grow {
@@ -1939,6 +1940,11 @@ kbd {
   width: 0;
 }
 
+/* macOS hides the traffic lights in fullscreen — reclaim the space. */
+.app.is-fullscreen {
+  --nb-traffic-inset: 12px;
+}
+
 .app.is-collapsed .titlebar__left {
   width: 138px;
 }
@@ -2229,4 +2235,34 @@ body.is-resizing {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--nb-color-text);
+}
+
+/* ---------- style chips in the bubble ---------- */
+
+.bubble__sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--nb-color-border);
+}
+
+.bubble__chip {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--nb-radius-sm);
+  font-size: var(--nb-font-small);
+  font-weight: 700;
+  border: 1px solid var(--nb-color-border);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.bubble__chip:hover {
+  transform: translateY(-1px);
+}
+
+.bubble__chip.is-active {
+  box-shadow: 0 0 0 2px var(--nb-color-accent);
 }

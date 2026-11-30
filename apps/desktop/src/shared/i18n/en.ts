@@ -140,6 +140,7 @@ export const en = {
   'style.note': 'Note (blue)',
   'style.done': 'Done (green)',
   'style.muted': 'Muted (grey)',
+  'style.sample': 'Highlight text',
 
   // ---- editor -----------------------------------------------------------
   'editor.placeholder': "Type '/' for blocks",
@@ -168,6 +169,7 @@ export const en = {
   'editor.slash.codeHint': 'Monospaced code',
   'editor.slash.page': 'Page',
   'editor.slash.pageHint': 'Create a subpage',
+  'editor.slash.styleHint': 'Insert a styled paragraph',
   'editor.slash.divider': 'Divider',
   'editor.slash.dividerHint': 'Horizontal rule',
   'editor.bold': 'Bold ⌘B',

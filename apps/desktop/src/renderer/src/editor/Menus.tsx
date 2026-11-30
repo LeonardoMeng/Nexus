@@ -3,7 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { MessageKey } from '../../../shared/i18n'
 import { useT } from '../i18n'
+import { translate } from '../../../shared/i18n'
 import { useApp } from '../store'
+import { STYLE_PRESETS } from '../../../shared/styles'
+import { applyStylePreset } from './current'
+import type { StylePreset } from '../../../shared/styles'
+import type { JSONContent } from '@tiptap/react'
 
 interface Point {
   top: number
@@ -23,21 +28,62 @@ export function SelectionMenu({ editor }: { editor: Editor | null }): JSX.Elemen
 
   useEffect(() => {
     if (!editor) return
-    const update = () => {
+    let timer: number | undefined
+    let pointerDown = false
+
+    const hide = () => {
+      window.clearTimeout(timer)
+      setPoint(null)
+      setLinkMode(false)
+    }
+
+    const show = () => {
       const { from, to, empty } = editor.state.selection
       if (empty || !editor.isEditable) {
-        setPoint(null)
-        setLinkMode(false)
+        hide()
         return
       }
       const start = editor.view.coordsAtPos(from)
       const end = editor.view.coordsAtPos(to)
       setPoint({ top: start.top - 46, left: (start.left + end.right) / 2 })
     }
-    editor.on('selectionUpdate', update)
-    editor.on('blur', () => setPoint(null))
+
+    // Debounced: the toolbar only appears once the selection stops moving, so
+    // it never flickers while the user is still dragging.
+    const schedule = () => {
+      window.clearTimeout(timer)
+      setPoint(null)
+      timer = window.setTimeout(show, 380)
+    }
+
+    const onSelectionUpdate = () => {
+      if (pointerDown) hide()
+      else schedule()
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      // Clicks inside the toolbar must not dismiss it before they fire.
+      if ((event.target as HTMLElement | null)?.closest?.('.bubble')) return
+      pointerDown = true
+      hide()
+    }
+    const onPointerUp = (event: PointerEvent) => {
+      pointerDown = false
+      // Releasing on the toolbar must not tear it down before its click fires.
+      if ((event.target as HTMLElement | null)?.closest?.('.bubble')) return
+      schedule()
+    }
+
+    editor.on('selectionUpdate', onSelectionUpdate)
+    editor.on('blur', hide)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('pointerup', onPointerUp, true)
+
     return () => {
-      editor.off('selectionUpdate', update)
+      window.clearTimeout(timer)
+      editor.off('selectionUpdate', onSelectionUpdate)
+      editor.off('blur', hide)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('pointerup', onPointerUp, true)
     }
   }, [editor])
 
@@ -95,6 +141,28 @@ export function SelectionMenu({ editor }: { editor: Editor | null }): JSX.Elemen
           {button('S', editor.isActive('strike'), () => chain().toggleStrike().run(), t('editor.strike'))}
           {button('</>', editor.isActive('code'), () => chain().toggleCode().run(), t('editor.code'))}
           {button('🔗', editor.isActive('link'), () => setLinkMode(true), t('editor.link'))}
+          <span className="bubble__sep" aria-hidden />
+          {STYLE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`bubble__chip${
+                editor.isActive('styling', { color: preset.color, background: preset.background })
+                  ? ' is-active'
+                  : ''
+              }`}
+              title={t(preset.labelKey)}
+              aria-label={t(preset.labelKey)}
+              style={{
+                color: preset.color ?? undefined,
+                background: preset.background ?? undefined,
+              }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => applyStylePreset(preset.id)}
+            >
+              A
+            </button>
+          ))}
           <span className="bubble__hint">{isMac ? '⌘' : 'Ctrl'}B</span>
         </>
       )}
@@ -110,6 +178,19 @@ interface SlashItem {
   hintKey: MessageKey
   glyph: string
   run: (editor: Editor) => void
+}
+
+function insertStyledParagraph(editor: Editor, preset: StylePreset): void {
+  const text = translate(useApp.getState().locale, 'style.sample')
+  const marks: NonNullable<JSONContent['marks']> = [
+    { type: 'styling', attrs: { color: preset.color, background: preset.background } },
+  ]
+  if (preset.bold) marks.push({ type: 'bold' })
+  editor.chain().focus().insertContent({ type: 'paragraph', content: [{ type: 'text', text, marks }] }).run()
+
+  // Select what was just inserted, so typing replaces it and keeps the style.
+  const end = editor.state.selection.to
+  editor.chain().focus().setTextSelection({ from: Math.max(0, end - text.length), to: end }).run()
 }
 
 const SLASH_ITEMS: SlashItem[] = [
@@ -160,6 +241,16 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   { key: 'divider', labelKey: 'editor.slash.divider', hintKey: 'editor.slash.dividerHint', glyph: '—', run: (e) => e.chain().focus().setHorizontalRule().run() },
 ]
+
+const STYLE_ITEMS: SlashItem[] = STYLE_PRESETS.map((preset) => ({
+  key: `style-${preset.id}`,
+  labelKey: preset.labelKey,
+  hintKey: 'editor.slash.styleHint',
+  glyph: '🖍',
+  run: (editor) => insertStyledParagraph(editor, preset),
+}))
+
+SLASH_ITEMS.push(...STYLE_ITEMS)
 
 export function SlashMenu({ editor }: { editor: Editor | null }): JSX.Element | null {
   const [state, setState] = useState<{ query: string; point: Point; start: number } | null>(null)

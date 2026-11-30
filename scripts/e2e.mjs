@@ -223,7 +223,10 @@ try {
   check('markdown 落成 ## 标题', gitBody.includes('## 自动生成的小节'), gitBody.slice(-60))
 
   await page.keyboard.press('Shift+Home')
-  await page.waitForTimeout(300)
+  // The toolbar waits for the selection to settle before it appears.
+  await page.waitForTimeout(120)
+  check('选中瞬间不弹工具条', (await page.locator('.bubble').count()) === 0)
+  await page.waitForTimeout(600)
   check('选中文字出现浮动工具条', (await page.locator('.bubble').count()) === 1)
   await page.locator('.bubble__btn').first().click()
   await page.waitForTimeout(900)
@@ -774,6 +777,19 @@ try {
   await page.waitForTimeout(300)
   check('再按一次关闭右栏', (await page.locator('.panelrail').count()) === 0)
 
+  await page.keyboard.press('Meta+\\')
+  await page.waitForTimeout(500)
+  check(
+    '收起侧栏是真的收起',
+    (await page.locator('.sidebar').evaluate((el) => el.getBoundingClientRect().width)) === 0,
+  )
+  await page.keyboard.press('Meta+\\')
+  await page.waitForTimeout(500)
+  check(
+    '再次展开恢复宽度',
+    (await page.locator('.sidebar').evaluate((el) => el.getBoundingClientRect().width)) > 200,
+  )
+
   console.log('\n[21] 中英文切换')
   await page.locator('.pageheader__actions [aria-label="More"]').click()
   await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
@@ -823,7 +839,20 @@ try {
   // Triple click selects the whole paragraph, the reliable way to grab a
   // selection inside a contenteditable.
   await page.locator('.nb-editor p').first().click({ clickCount: 3 })
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(120)
+  check('刚选中时工具条不出现', (await page.locator('.bubble').count()) === 0)
+  await page.waitForTimeout(600)
+  check('停顿后工具条出现', (await page.locator('.bubble').count()) === 1)
+  check('工具条上有四个预设色块', (await page.locator('.bubble__chip').count()) === 4)
+
+  await page.locator('.bubble__chip').nth(1).click()
+  await page.waitForTimeout(500)
+  check('点色块就能上样式', (await page.locator('.nb-editor span[style]').count()) === 1)
+  await page.locator('.bubble__chip').nth(1).click()
+  await page.waitForTimeout(400)
+
+  await page.locator('.nb-editor p').first().click({ clickCount: 3 })
+  await page.waitForTimeout(600)
   await page.keyboard.press('Meta+Shift+1')
   await page.waitForTimeout(500)
   check(

@@ -124,6 +124,7 @@ export const zh = {
   'style.note': '提示（蓝色）',
   'style.done': '完成（绿色）',
   'style.muted': '弱化（灰色）',
+  'style.sample': '重点内容',
 
   'editor.placeholder': "输入 '/' 插入区块",
   'editor.placeholderHeading': '标题',
@@ -151,6 +152,7 @@ export const zh = {
   'editor.slash.codeHint': '等宽代码',
   'editor.slash.page': '页面',
   'editor.slash.pageHint': '新建一个子页面',
+  'editor.slash.styleHint': '插入一段带样式的文字',
   'editor.slash.divider': '分割线',
   'editor.slash.dividerHint': '水平分隔',
   'editor.bold': '粗体 ⌘B',
