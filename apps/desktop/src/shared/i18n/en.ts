@@ -135,6 +135,12 @@ export const en = {
   'native.language': 'Language',
   'native.openDialogTitle': 'Open notes folder',
 
+  // ---- inline styles ----------------------------------------------------
+  'style.mark': 'Highlight (red on yellow)',
+  'style.note': 'Note (blue)',
+  'style.done': 'Done (green)',
+  'style.muted': 'Muted (grey)',
+
   // ---- editor -----------------------------------------------------------
   'editor.placeholder': "Type '/' for blocks",
   'editor.placeholderHeading': 'Heading',

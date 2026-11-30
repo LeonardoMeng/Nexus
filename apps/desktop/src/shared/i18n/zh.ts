@@ -120,6 +120,11 @@ export const zh = {
   'native.language': '语言',
   'native.openDialogTitle': '打开笔记文件夹',
 
+  'style.mark': '强调（红字黄底）',
+  'style.note': '提示（蓝色）',
+  'style.done': '完成（绿色）',
+  'style.muted': '弱化（灰色）',
+
   'editor.placeholder': "输入 '/' 插入区块",
   'editor.placeholderHeading': '标题',
   'editor.linkPrompt': '粘贴链接后回车',

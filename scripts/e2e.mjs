@@ -817,7 +817,45 @@ try {
   console.error('\n未捕获错误:', error.message)
   await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
 } finally {
-  await app.close()
+    console.log('\n[23] 文字样式预设')
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(800)
+  // Triple click selects the whole paragraph, the reliable way to grab a
+  // selection inside a contenteditable.
+  await page.locator('.nb-editor p').first().click({ clickCount: 3 })
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Meta+Shift+1')
+  await page.waitForTimeout(500)
+  check(
+    '快捷键给选区上样式',
+    (await page.locator('.nb-editor span[style*="color"]').count()) === 1,
+  )
+  check('预设里的加粗一并生效', (await page.locator('.nb-editor strong').count()) >= 1)
+
+  await page.waitForTimeout(900)
+  const styledMarkdown = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  check(
+    'markdown 里存成可移植的 span',
+    styledMarkdown.includes('<span style="color: #E03E3E; background-color: #FBF3DB">'),
+    styledMarkdown.slice(0, 80),
+  )
+
+  await page.keyboard.press('Meta+Shift+1')
+  await page.waitForTimeout(500)
+  check('再按一次取消样式', (await page.locator('.nb-editor span[style]').count()) === 0)
+
+  await page.keyboard.press('Meta+,')
+  await page.waitForTimeout(600)
+  const settingsLabels = await page.locator('.settings__label').allTextContents()
+  check(
+    '样式命令出现在快捷键设置里',
+    settingsLabels.some((label) => label.includes('Highlight')),
+    settingsLabels.filter((label) => label.includes('(')).join(' | '),
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+
+await app.close()
 }
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)

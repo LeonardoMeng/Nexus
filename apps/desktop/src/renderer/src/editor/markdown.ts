@@ -63,6 +63,20 @@ function applyMarks(text: string, marks: NonNullable<JSONContent['marks']>): str
   if (has('code')) return `\`${text}\``
 
   let out = text
+
+  const styling = marks.find((mark) => mark.type === 'styling')
+  if (styling) {
+    const color = styling.attrs?.color ? String(styling.attrs.color) : ''
+    const background = styling.attrs?.background ? String(styling.attrs.background) : ''
+    const style = [
+      color ? `color: ${color}` : '',
+      background ? `background-color: ${background}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ')
+    if (style) out = `<span style="${style}">${out}</span>`
+  }
+
   if (has('bold')) out = `**${out}**`
   if (has('italic')) out = `*${out}*`
   if (has('strike')) out = `~~${out}~~`

@@ -5,6 +5,7 @@
  */
 
 import type { MessageKey } from './i18n'
+import { STYLE_PRESETS, styleCommandId } from './styles'
 
 export interface CommandDef {
   id: string
@@ -14,6 +15,13 @@ export interface CommandDef {
   /** Electron accelerator syntax; empty string means unbound. */
   accelerator: string
 }
+
+export const STYLE_COMMANDS: CommandDef[] = STYLE_PRESETS.map((preset) => ({
+  id: styleCommandId(preset.id),
+  labelKey: preset.labelKey,
+  group: 'app',
+  accelerator: preset.accelerator,
+}))
 
 export const COMMANDS: CommandDef[] = [
   { id: 'new-page', labelKey: 'command.newPage', group: 'file', accelerator: 'CmdOrCtrl+N' },
@@ -33,7 +41,12 @@ export const COMMANDS: CommandDef[] = [
   { id: 'settings', labelKey: 'command.settings', group: 'app', accelerator: 'CmdOrCtrl+,' },
 ]
 
+// Inline text styles double as commands so they show up in the shortcut settings.
+COMMANDS.push(...STYLE_COMMANDS)
+
 export type Keymap = Record<string, string>
+
+
 
 export const DEFAULT_KEYMAP: Keymap = Object.fromEntries(
   COMMANDS.map((command) => [command.id, command.accelerator]),

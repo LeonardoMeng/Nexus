@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
 import { useEffect } from 'react'
 import { COMMANDS, matchesAccelerator } from '../../shared/commands'
+import { STYLE_COMMAND_PREFIX } from '../../shared/styles'
+import { applyStylePreset } from './editor/current'
 import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { MainPane } from './components/MainPane'
@@ -47,6 +49,9 @@ function runCommand(id: string): void {
       state.setSettingsOpen(true)
       break
     default:
+      if (id.startsWith(STYLE_COMMAND_PREFIX)) {
+        applyStylePreset(id.slice(STYLE_COMMAND_PREFIX.length))
+      }
       break
   }
 }

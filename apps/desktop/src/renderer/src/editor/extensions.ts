@@ -6,6 +6,7 @@ import Image from '@tiptap/extension-image'
 import Highlight from '@tiptap/extension-highlight'
 import { TableKit } from '@tiptap/extension-table'
 import { Callout } from './Callout'
+import { Styling } from './Styling'
 import { mergeAttributes, type Extensions } from '@tiptap/core'
 import { resolveImageSrc } from './images'
 import { translate } from '../../../shared/i18n'
@@ -43,6 +44,7 @@ export const editorExtensions: Extensions = [
   TaskItem.configure({ nested: true }),
   LocalImage.configure({ inline: false, allowBase64: true }),
   Highlight,
+  Styling,
   Callout,
   TableKit.configure({ table: { resizable: false } }),
   Placeholder.configure({

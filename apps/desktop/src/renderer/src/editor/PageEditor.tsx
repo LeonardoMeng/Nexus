@@ -5,6 +5,7 @@ import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import { editorExtensions } from './extensions'
 import { docToMarkdown, markdownToHtml } from './markdown'
 import { useApp } from '../store'
+import { setCurrentEditor } from './current'
 import { SelectionMenu, SlashMenu } from './Menus'
 
 const REMOTE_SRC = /^(?:https?:|data:)/i
@@ -153,6 +154,12 @@ export function PageEditor({
     // Edits themselves must not clobber the cursor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [relPath, revision, editor])
+
+  // Commands triggered from the title bar / shortcuts need the live editor.
+  useEffect(() => {
+    setCurrentEditor(editor)
+    return () => setCurrentEditor(null)
+  }, [editor])
 
   return (
     <>
