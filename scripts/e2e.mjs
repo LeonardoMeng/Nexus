@@ -434,6 +434,20 @@ try {
   await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
   await page.waitForTimeout(300)
   check('展开外观与布局面板', (await page.locator('.switch').count()) === 2, String(await page.locator('.switch').count()))
+  // Outline levels are configurable per level.
+  const beforeLevels = await page.locator('.toc-heading').count()
+  await page.locator('.segmented__item', { hasText: 'H3' }).click()
+  await page.waitForTimeout(400)
+  const afterLevels = await page.locator('.toc-heading').count()
+  check('关掉 H3 后树里少了几条', afterLevels < beforeLevels, `${beforeLevels} → ${afterLevels}`)
+  check(
+    '关掉后不再出现 H3 标签',
+    (await page.locator('.toc-heading__tag').allTextContents()).every((tag) => tag !== 'H3'),
+  )
+  await page.locator('.segmented__item', { hasText: 'H3' }).click()
+  await page.waitForTimeout(400)
+  check('再点回来恢复', (await page.locator('.toc-heading').count()) === beforeLevels)
+
   await page.locator('.pagemenu__item', { hasText: 'Table of contents' }).click()
   await page.waitForTimeout(300)
   check('开关能打开目录栏', (await page.locator('.toc-column').count()) === 1)
@@ -671,8 +685,8 @@ try {
     .first()
     .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
   check(
-    '标题只比页面深一档缩进',
-    headingIndent - rowIndent > 0 && headingIndent - rowIndent <= 22,
+    '标题缩进是子页面的一半',
+    Math.round(headingIndent - rowIndent) === 7,
     `${rowIndent} → ${headingIndent}`,
   )
   check('父页面标题显示在树里', (await page.locator('.toc-heading').count()) >= 1)

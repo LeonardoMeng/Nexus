@@ -66,6 +66,7 @@ export const en = {
   'menu.versionHistory': 'Version history',
   'menu.outline': 'Table of contents',
   'menu.fontSize': 'Text size',
+  'menu.outlineLevels': 'Outline levels',
   'menu.language': 'Language',
   'size.small': 'Small',
   'size.default': 'Default',

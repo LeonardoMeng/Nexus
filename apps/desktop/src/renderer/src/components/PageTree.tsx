@@ -32,6 +32,7 @@ function parentOf(relPath: string): string | null {
 }
 
 interface BuildContext {
+  levels: number[]
   expanded: Record<string, boolean>
   activeRel: string | null
   liveOutline: OutlineItem[]
@@ -79,7 +80,8 @@ function buildRows(nodes: PageNode[], depth: number, ctx: BuildContext): Row[] {
     // page are rendered.
     if (node.children.length === 0) {
       headings.forEach((item, index) => {
-        rows.push({ kind: 'heading', item, depth: depth + 1, ownerRel: node.relPath, index })
+        if (!ctx.levels.includes(item.level)) return
+        rows.push({ kind: 'heading', item, depth, ownerRel: node.relPath, index })
       })
       continue
     }
@@ -99,10 +101,30 @@ function buildRows(nodes: PageNode[], depth: number, ctx: BuildContext): Row[] {
       continue
     }
 
+    // Assign every subpage to the heading it sits under; when that heading's
+    // level is hidden, the child falls back to the nearest visible heading
+    // above it (or to page level) so it never disappears.
+    const nearestVisible: number[] = []
+    let lastVisible = -1
     headings.forEach((item, index) => {
-      rows.push({ kind: 'heading', item, depth: depth + 1, ownerRel: node.relPath, index })
-      const nested = byAnchor.get(index)
-      if (nested) rows.push(...buildRows(nested, depth + 2, ctx))
+      if (ctx.levels.includes(item.level)) lastVisible = index
+      nearestVisible[index] = lastVisible
+    })
+
+    const grouped = new Map<number, PageNode[]>()
+    byAnchor.forEach((children, anchor) => {
+      if (anchor < 0) return
+      const key = ctx.levels.includes(headings[anchor]?.level ?? 0)
+        ? anchor
+        : nearestVisible[anchor] ?? -1
+      grouped.set(key, [...(grouped.get(key) ?? []), ...children])
+    })
+
+    headings.forEach((item, index) => {
+      if (!ctx.levels.includes(item.level)) return
+      rows.push({ kind: 'heading', item, depth, ownerRel: node.relPath, index })
+      const nested = grouped.get(index)
+      if (nested) rows.push(...buildRows(nested, depth + 1, ctx))
     })
 
     // Children that are not linked from the body stay at page level.
@@ -133,6 +155,7 @@ export function PageTree(): JSX.Element {
   const loadStructure = useApp((s) => s.loadStructure)
   const scrollToHeading = useApp((s) => s.scrollToHeading)
   const docVersion = useApp((s) => s.docVersion)
+  const levels = useApp((s) => s.outlineLevels)
   const t = useT()
 
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -140,7 +163,14 @@ export function PageTree(): JSX.Element {
   const renamePage = useApp((s) => s.renamePage)
   const trashPage = useApp((s) => s.trashPage)
 
-  const rows = buildRows(pages, 0, { expanded, activeRel, liveOutline: outline, outlines, structures })
+  const rows = buildRows(pages, 0, {
+    levels,
+    expanded,
+    activeRel,
+    liveOutline: outline,
+    outlines,
+    structures,
+  })
 
   // Expanded pages keep their outline (and link map) visible, even when a
   // child page is the one currently open.
@@ -215,7 +245,7 @@ export function PageTree(): JSX.Element {
         key={`h-${row.ownerRel}-${row.index}`}
         type="button"
         className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
-        style={{ paddingLeft: 8 + row.depth * 14 + 4 }}
+        style={{ paddingLeft: 8 + row.depth * 14 + 7 }}
         title={row.item.text}
         onClick={() => {
           if (isActive) scrollToHeading(row.index)

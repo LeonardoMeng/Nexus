@@ -18,6 +18,8 @@ export function PageMenu(): JSX.Element {
   const tocOpen = useApp((state) => state.tocOpen)
   const toggleToc = useApp((state) => state.toggleToc)
   const openHistory = useApp((state) => state.openHistory)
+  const outlineLevels = useApp((state) => state.outlineLevels)
+  const toggleOutlineLevel = useApp((state) => state.toggleOutlineLevel)
   const railOpen = useApp((state) => state.railOpen)
   const toggleRail = useApp((state) => state.toggleRail)
   const textPreset = useApp((state) => state.textPreset)
@@ -105,6 +107,23 @@ export function PageMenu(): JSX.Element {
                 <span className="pagemenu__label">{t('menu.rightRail')}</span>
                 <span className={`switch${railOpen ? ' is-on' : ''}`} aria-hidden />
               </button>
+
+              <div className="pagemenu__row">
+                <span className="pagemenu__label">{t('menu.outlineLevels')}</span>
+                <div className="segmented">
+                  {[1, 2, 3].map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      className={`segmented__item${outlineLevels.includes(level) ? ' is-active' : ''}`}
+                      aria-pressed={outlineLevels.includes(level)}
+                      onClick={() => toggleOutlineLevel(level)}
+                    >
+                      H{level}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="pagemenu__row">
                 <span className="pagemenu__label">{t('menu.fontSize')}</span>

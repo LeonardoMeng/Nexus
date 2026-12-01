@@ -58,6 +58,7 @@ export const zh = {
   'menu.versionHistory': '版本历史',
   'menu.outline': '本页目录',
   'menu.fontSize': '字号',
+  'menu.outlineLevels': '大纲级别',
   'menu.language': '语言',
   'size.small': '小',
   'size.default': '默认',

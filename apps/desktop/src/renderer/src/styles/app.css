@@ -322,7 +322,7 @@ kbd {
   height: var(--nb-sidebar-row);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   padding: 0 7px 0 8px;
   border-radius: var(--nb-radius-sm);
   font-size: var(--nb-font-ui);

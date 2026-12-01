@@ -46,8 +46,16 @@ function initialLayout(): {
   railWidth: number
   railOpen: boolean
   railTab: string
+  /** Heading levels shown in the sidebar outline (1–3). */
+  outlineLevels: number[]
 } {
-  const fallback = { sidebarWidth: 240, railWidth: 340, railOpen: false, railTab: '' }
+  const fallback = {
+    sidebarWidth: 240,
+    railWidth: 340,
+    railOpen: false,
+    railTab: '',
+    outlineLevels: [1, 2, 3],
+  }
   try {
     const raw = localStorage.getItem(LAYOUT_KEY)
     if (!raw) return fallback
@@ -57,6 +65,9 @@ function initialLayout(): {
       railWidth: clamp(Number(parsed.railWidth) || fallback.railWidth, RAIL_MIN, RAIL_MAX),
       railOpen: typeof parsed.railOpen === 'boolean' ? parsed.railOpen : false,
       railTab: typeof parsed.railTab === 'string' ? parsed.railTab : '',
+      outlineLevels: Array.isArray(parsed.outlineLevels)
+        ? parsed.outlineLevels.filter((level) => level >= 1 && level <= 3)
+        : [1, 2, 3],
     }
   } catch {
     return fallback
@@ -68,6 +79,8 @@ function persistLayout(state: {
   railWidth: number
   railOpen: boolean
   railTab: string
+  /** Heading levels shown in the sidebar outline (1–3). */
+  outlineLevels: number[]
 }): void {
   try {
     localStorage.setItem(
@@ -77,6 +90,7 @@ function persistLayout(state: {
         railWidth: state.railWidth,
         railOpen: state.railOpen,
         railTab: state.railTab,
+        outlineLevels: state.outlineLevels,
       }),
     )
   } catch {
@@ -196,6 +210,8 @@ interface AppState {
   railWidth: number
   /** Active panel id in the right rail ('' = first registered panel). */
   railTab: string
+  /** Heading levels shown in the sidebar outline (1–3). */
+  outlineLevels: number[]
   settingsOpen: boolean
   keymap: Keymap
   focusTitle: boolean
@@ -234,6 +250,7 @@ interface AppState {
   toggleRail: () => void
   setRailWidth: (width: number) => void
   setRailTab: (id: string) => void
+  toggleOutlineLevel: (level: number) => void
   setNavSection: (section: 'home' | 'chat' | 'calendar') => void
   setTextPreset: (preset: TextPresetId) => void
   setLocale: (locale: Locale) => void
@@ -331,6 +348,7 @@ export const useApp = create<AppState>((set, get) => ({
   railOpen: initialLayout().railOpen && !window.api.flags.railClosed,
   railWidth: initialLayout().railWidth,
   railTab: initialLayout().railTab,
+  outlineLevels: initialLayout().outlineLevels,
   settingsOpen: false,
   keymap: loadKeymap(),
   focusTitle: false,
@@ -629,6 +647,17 @@ export const useApp = create<AppState>((set, get) => ({
 
   setRailTab: (id) => {
     set({ railTab: id })
+    persistLayout(get())
+  },
+
+  toggleOutlineLevel: (level) => {
+    const current = get().outlineLevels
+    const next = current.includes(level)
+      ? current.filter((item) => item !== level)
+      : [...current, level].sort()
+    // Keep at least one level so the outline never disappears entirely.
+    if (next.length === 0) return
+    set({ outlineLevels: next })
     persistLayout(get())
   },
 
