@@ -41,8 +41,13 @@ const RAIL_MAX = 560
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, Math.round(value)))
 
-function initialLayout(): { sidebarWidth: number; railWidth: number; railOpen: boolean } {
-  const fallback = { sidebarWidth: 240, railWidth: 340, railOpen: false }
+function initialLayout(): {
+  sidebarWidth: number
+  railWidth: number
+  railOpen: boolean
+  railTab: string
+} {
+  const fallback = { sidebarWidth: 240, railWidth: 340, railOpen: false, railTab: '' }
   try {
     const raw = localStorage.getItem(LAYOUT_KEY)
     if (!raw) return fallback
@@ -51,13 +56,19 @@ function initialLayout(): { sidebarWidth: number; railWidth: number; railOpen: b
       sidebarWidth: clamp(Number(parsed.sidebarWidth) || fallback.sidebarWidth, SIDEBAR_MIN, SIDEBAR_MAX),
       railWidth: clamp(Number(parsed.railWidth) || fallback.railWidth, RAIL_MIN, RAIL_MAX),
       railOpen: typeof parsed.railOpen === 'boolean' ? parsed.railOpen : false,
+      railTab: typeof parsed.railTab === 'string' ? parsed.railTab : '',
     }
   } catch {
     return fallback
   }
 }
 
-function persistLayout(state: { sidebarWidth: number; railWidth: number; railOpen: boolean }): void {
+function persistLayout(state: {
+  sidebarWidth: number
+  railWidth: number
+  railOpen: boolean
+  railTab: string
+}): void {
   try {
     localStorage.setItem(
       LAYOUT_KEY,
@@ -65,6 +76,7 @@ function persistLayout(state: { sidebarWidth: number; railWidth: number; railOpe
         sidebarWidth: state.sidebarWidth,
         railWidth: state.railWidth,
         railOpen: state.railOpen,
+        railTab: state.railTab,
       }),
     )
   } catch {
@@ -182,6 +194,8 @@ interface AppState {
   sidebarWidth: number
   railOpen: boolean
   railWidth: number
+  /** Active panel id in the right rail ('' = first registered panel). */
+  railTab: string
   settingsOpen: boolean
   keymap: Keymap
   focusTitle: boolean
@@ -219,6 +233,7 @@ interface AppState {
   setSidebarWidth: (width: number) => void
   toggleRail: () => void
   setRailWidth: (width: number) => void
+  setRailTab: (id: string) => void
   setNavSection: (section: 'home' | 'chat' | 'calendar') => void
   setTextPreset: (preset: TextPresetId) => void
   setLocale: (locale: Locale) => void
@@ -315,6 +330,7 @@ export const useApp = create<AppState>((set, get) => ({
   sidebarWidth: initialLayout().sidebarWidth,
   railOpen: initialLayout().railOpen && !window.api.flags.railClosed,
   railWidth: initialLayout().railWidth,
+  railTab: initialLayout().railTab,
   settingsOpen: false,
   keymap: loadKeymap(),
   focusTitle: false,
@@ -608,6 +624,11 @@ export const useApp = create<AppState>((set, get) => ({
 
   setRailWidth: (width) => {
     set({ railWidth: clamp(width, RAIL_MIN, RAIL_MAX) })
+    persistLayout(get())
+  },
+
+  setRailTab: (id) => {
+    set({ railTab: id })
     persistLayout(get())
   },
 

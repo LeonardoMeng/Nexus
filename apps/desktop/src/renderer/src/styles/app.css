@@ -2196,13 +2196,112 @@ body.is-resizing {
   justify-content: space-between;
   gap: 8px;
   height: 47px;
-  padding: 0 10px 0 14px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--nb-color-border);
 }
 
-.panelrail__title {
+.panelrail__tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.panelrail__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--nb-radius-sm);
   font-size: var(--nb-font-ui);
+  color: var(--nb-color-text-muted);
+  white-space: nowrap;
+}
+
+.panelrail__tab:hover {
+  background: var(--nb-color-hover);
+}
+
+.panelrail__tab.is-active {
+  background: var(--nb-color-active);
+  color: var(--nb-color-text);
+  font-weight: 600;
+}
+
+.panelrail__tab-icon {
+  font-size: var(--nb-font-small);
+}
+
+/* ---------- panel content ---------- */
+
+.panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-empty {
+  color: var(--nb-color-text-faint);
+  font-size: var(--nb-font-small);
+  line-height: 1.7;
+  padding: 8px 2px;
+}
+
+.panel-count {
+  font-size: var(--nb-font-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nb-color-text-faint);
+  padding: 2px 2px 4px;
+}
+
+.panel-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--nb-radius-sm);
+  border-left: 2px solid var(--nb-color-accent);
+  background: var(--nb-color-field);
+  text-align: left;
+}
+
+.panel-card:hover {
+  background: var(--nb-color-hover);
+}
+
+.panel-card__title {
+  font-size: var(--nb-font-small);
   font-weight: 600;
   color: var(--nb-color-text);
+}
+
+.panel-card__badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-danger);
+  background: var(--nb-color-bg);
+}
+
+.panel-card__body {
+  flex: 1 0 100%;
+  font-size: var(--nb-font-small);
+  line-height: 1.55;
+  color: var(--nb-color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.panel-card.is-orphan {
+  border-left-color: var(--nb-color-danger);
+  opacity: 0.85;
 }
 
 .panelrail__body {

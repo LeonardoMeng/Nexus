@@ -63,6 +63,11 @@ export const zh = {
   'size.default': '默认',
   'size.large': '大',
 
+  'panel.annotations.title': '解析',
+  'panel.annotations.empty': '这一页还没有解析。选中一个块按 ⌘⇧M 试试。',
+  'panel.annotations.count': '{n} 条解析',
+  'panel.annotations.orphan': '锚点失效',
+
   'rail.title': '面板',
   'rail.close': '关闭面板',
   'rail.empty': '还没有面板。以后插件会在这里打开自己的一栏。',

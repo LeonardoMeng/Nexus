@@ -79,6 +79,12 @@ export const en = {
   'rail.resizeRail': 'Resize panel',
   'menu.rightRail': 'Right panel',
 
+  // ---- right-rail panels ------------------------------------------------
+  'panel.annotations.title': 'Annotations',
+  'panel.annotations.empty': 'No annotations on this page yet. Select a block and press ⌘⇧M.',
+  'panel.annotations.count': '{n} annotation(s)',
+  'panel.annotations.orphan': 'anchor missing',
+
   // ---- outline column ---------------------------------------------------
   'toc.title': 'On this page',
   'toc.collapse': 'Hide outline',

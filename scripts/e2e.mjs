@@ -922,11 +922,43 @@ try {
     '默认折叠',
     (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) === 0,
   )
+  // Right rail: the annotations panel is the first registry-driven panel.
+  await page.keyboard.press('Meta+Shift+R')
+  await page.waitForTimeout(500)
+  check('右栏有解析面板 tab', (await page.locator('.panelrail__tab').count()) === 1)
+  check(
+    '面板列出当前页的解析',
+    (await page.locator('.panel-card').count()) === 1,
+    String(await page.locator('.panel-card').count()),
+  )
+  await page.locator('.panel-card').first().click()
+  await page.waitForTimeout(400)
+  check(
+    '点面板条目会高亮对应块',
+    (await page.locator('.nb-editor .is-flash').count()) === 1,
+  )
+
+  await page.locator('.treerow', { hasText: 'LangChain' }).first().click()
+  await page.waitForTimeout(800)
+  check(
+    '切页后面板清空',
+    (await page.locator('.panel-card').count()) === 0 &&
+      (await page.locator('.panel-empty').count()) === 1,
+  )
+  await page.keyboard.press('Meta+Shift+R')
+  await page.waitForTimeout(300)
+
+  // Back to the annotated page for the expand check (the NodeView remounts
+  // collapsed, which is exactly the default we want).
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(900)
   await page.locator('.nb-annotation__bar').first().click()
   await page.waitForTimeout(300)
+
   check(
     '点摘要条展开',
     (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) > 0,
+    String(await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)),
   )
 
 await app.close()

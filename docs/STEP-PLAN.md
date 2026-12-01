@@ -124,14 +124,14 @@ npm run visual       # 构建 + 截图 + 视觉比对（可选，改外观时必
 > 宽度存 `localStorage['nl:layout']`，clamp 区间 左 200–380 / 右 280–560。
 > 截图脚本加 `NL_RAIL_CLOSED=1` 保持视觉基线可比（92.68%）。e2e 新增 `[20] 三栏与分栏拖拽`。
 
-## 阶段 2：面板契约与注册表
+## 阶段 2：面板契约与注册表（✅ 已完成）
 
 **目标**：把"右栏里放什么"变成数据；定义 `PanelDefinition` / `PanelApi`；建立 mount/unmount 生命周期。
 **本阶段仍只有占位面板**（一个 "Hello" 面板即可），不做审阅/运行器。
 
 ### 2.1 类型定义 `renderer/src/panels/types.ts`
 
-- [ ] 定义：
+- [x] 定义：
   ```ts
   export type Capability = 'workspace:read' | 'workspace:write' | 'net:llm' | 'exec:js'
 
@@ -165,25 +165,31 @@ npm run visual       # 构建 + 截图 + 视觉比对（可选，改外观时必
 
 ### 2.2 注册表 `renderer/src/panels/registry.ts`
 
-- [ ] `export const PANELS: PanelDefinition[] = []`（本阶段先放一个占位面板 `panel.placeholder`）
-- [ ] `components/RightRail.tsx` 改为：
+- [x] `export const PANELS: PanelDefinition[] = []`（本阶段先放一个占位面板 `panel.placeholder`）
+- [x] `components/RightRail.tsx` 改为：
   - tab 栏由 `PANELS.map(...)` 生成（**禁止** if 分支）
   - `railTab` 为空或不在 `PANELS` 中时，默认选中第一个
   - 面板组件接收 `api`，由 `RightRail` 用 `useMemo` 构造一次（依赖 store 的相关切片）
-- [ ] `PanelApi` 的实现放 `renderer/src/panels/api.ts`：内部调用 `useApp.getState()`，**不要**在面板里直接 import store（保证以后能换成 iframe 实现）
+- [x] `PanelApi` 的实现放 `renderer/src/panels/api.ts`：内部调用 `useApp.getState()`，**不要**在面板里直接 import store（保证以后能换成 iframe 实现）
 
 ### 2.3 生命周期
 
-- [ ] `RightRail` 在切换 tab / 关闭时**卸载**旧面板（React key 用 `panel.id`）
-- [ ] 面板卸载必须能清理自己的订阅：`PanelApi` 提供 `on(event, cb): () => void`，事件先支持 `'activePageChanged'` 与 `'selectionChanged'`
+- [x] `RightRail` 在切换 tab / 关闭时**卸载**旧面板（React key 用 `panel.id`）
+- [x] 面板卸载必须能清理自己的订阅：`PanelApi` 提供 `on(event, cb): () => void`，事件先支持 `'activePageChanged'` 与 `'selectionChanged'`
 
 ### 2.4 验收
 
-- [ ] tab 由数据生成：临时在 `PANELS` 里加第二个占位面板，界面上应自动出现第二个 tab（验证后删掉）
-- [ ] 切换 tab 时旧面板 `useEffect` 的 cleanup 被调用（面板内 `console.log` 验证，随后删除日志）
-- [ ] `npm run check` + `npm run e2e` 绿（阶段 1 新增的断言仍然通过）
+- [x] tab 由数据生成：临时在 `PANELS` 里加第二个占位面板，界面上应自动出现第二个 tab（验证后删掉）
+- [x] 切换 tab 时旧面板 `useEffect` 的 cleanup 被调用（面板内 `console.log` 验证，随后删除日志）
+- [x] `npm run check` + `npm run e2e` 绿（阶段 1 新增的断言仍然通过）
 
 ---
+
+> **实施备注**：`renderer/src/panels/` 下 `types.ts`（契约）、`api.ts`（宿主实现）、
+> `registry.tsx`（面板列表）、`AnnotationsPanel.tsx`（第一个面板）。
+> 右栏改成由 `PANELS.map` 渲染 tab，切换靠 `railTab`（持久化在 `nl:layout`）。
+> 面板跳转高亮最初用 DOM class，实测会被 ProseMirror 重绘抹掉，改成了 decoration
+> （`editor/FlashHighlight.ts`）——这正是"用真实功能压协议"的价值。
 
 ## 阶段 3：审阅面板（R0，无模型）
 

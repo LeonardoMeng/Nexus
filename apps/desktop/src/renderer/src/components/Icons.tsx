@@ -256,3 +256,22 @@ export function NexusMark({ size = 26, className }: IconProps) {
     </svg>
   )
 }
+
+/** Speech bubble — used for the annotations panel tab. */
+export function CommentIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+    </svg>
+  )
+}
