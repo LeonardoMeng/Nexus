@@ -16,6 +16,14 @@ import { Fragment, Slice as SliceCtor } from '@tiptap/pm/model'
  */
 
 const BLOCK_ONLY = /^\s*\$\$([\s\S]+?)\$\$\s*$/
+
+/**
+ * Content copied out of JSON or a chat transcript often arrives double
+ * escaped (`\\text{…}`). KaTeX reads `\\` as a line break, so the command
+ * silently degrades into letters. Real line breaks are followed by whitespace
+ * or `&`, never by a letter — so this is safe.
+ */
+const normalizeLatex = (latex: string): string => latex.replace(/\\\\(?=[A-Za-z])/g, '\\')
 const INLINE = /(?<=^|[\s(])\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$(?![\d])/g
 
 function inlineParts(text: string, schema: Schema): PMNode[] | null {
@@ -26,7 +34,7 @@ function inlineParts(text: string, schema: Schema): PMNode[] | null {
   for (const match of text.matchAll(INLINE)) {
     const start = match.index ?? 0
     if (start > last) parts.push(schema.text(text.slice(last, start)))
-    parts.push(schema.nodes.inlineMath.create({ latex: match[1] }))
+    parts.push(schema.nodes.inlineMath.create({ latex: normalizeLatex(match[1]) }))
     last = start + match[0].length
     matched = true
   }
@@ -49,7 +57,7 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
 
       const block = BLOCK_ONLY.exec(text)
       if (block) {
-        nodes.push(schema.nodes.mathBlock.create({ latex: block[1].trim() }))
+        nodes.push(schema.nodes.mathBlock.create({ latex: normalizeLatex(block[1].trim()) }))
         changed = true
         sawBlock = true
         return

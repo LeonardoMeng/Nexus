@@ -1063,6 +1063,25 @@ try {
   check('粘贴单行 $$ 变成公式块', (await page.locator('.nb-math-block').count()) >= 1)
   check('粘贴后仍渲染成 KaTeX', (await page.locator('.nb-math-block .katex').count()) >= 1)
 
+  // Content copied from JSON / chat arrives double escaped; KaTeX reads `\\`
+  // as a line break, so the command would silently degrade into letters.
+  await page.locator('.nb-editor p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await app.evaluate(({ clipboard }) =>
+    clipboard.writeText(String.raw`$$\\text{softmax} = 1$$`),
+  )
+  await page.keyboard.press('Meta+v')
+  await page.waitForTimeout(800)
+  const pastedLatex = await page
+    .locator('.nb-math-block')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-math')))
+  check(
+    '粘贴时修掉多余的反斜杠',
+    pastedLatex.includes('\\text{softmax} = 1'),
+    pastedLatex.join(' | '),
+  )
+
   // Opening a file that stores the single-line form must work too.
   await writeFile(
     path.join(workDir, 'Attn.md'),
