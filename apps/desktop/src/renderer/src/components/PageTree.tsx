@@ -88,18 +88,42 @@ function buildRows(
     // Prefer the live editor outline (instant while typing), but fall back to
     // the parsed one so the first paint after launch is already correct.
     const stored = structure?.headings ?? ctx.outlines[node.relPath] ?? []
+    // The live outline comes from the editor and carries no link targets, so
+    // merge them back in from the parsed structure — otherwise a heading that
+    // is a page link is not recognised while its page is open.
     const headings: OutlineItem[] =
-      isActive && ctx.liveOutline.length > 0 ? ctx.liveOutline : stored
+      isActive && ctx.liveOutline.length > 0
+        ? ctx.liveOutline.map((item, index) => ({
+            ...item,
+            href: item.href ?? stored[index]?.href,
+          }))
+        : stored
 
     // A leaf page shows its outline too, but only children of an expanded
     // page are rendered.
-    /** A heading that is only a page link is that page, rendered in place. */
+    /**
+     * A heading that is only a page link still renders as a heading (clicking
+     * scrolls to it); the page it points at is shown by that heading, so it
+     * must not appear a second time as a tree row.
+     */
+    const resolveHref = (href: string): PageNode | undefined => {
+      const clean = decodeURIComponent(href).replace(/^\.\//, '')
+      return (
+        findPage(ctx.pages, clean) ?? findPage(ctx.pages, `${node.relPath}/${clean}`) ?? undefined
+      )
+    }
+
     const linkedRow = (item: OutlineItem, index: number): Row => {
-      const page = item.href ? findPage(ctx.pages, item.href) : undefined
-      if (page) {
-        return { kind: 'page', node: page, depth, anchorLevel: item.level, leaf: true }
+      const page = item.href ? resolveHref(item.href) : undefined
+      return {
+        kind: 'heading',
+        item,
+        depth,
+        ownerRel: node.relPath,
+        index,
+        pageRel: page?.relPath,
+        pageTitle: page?.title,
       }
-      return { kind: 'heading', item, depth, ownerRel: node.relPath, index }
     }
 
     if (node.children.length === 0) {
@@ -113,7 +137,9 @@ function buildRows(
     // A child page that is already shown as a heading row must not appear a
     // second time as a tree row.
     const headingPages = new Set(
-      headings.map((item) => item.href).filter((href): href is string => Boolean(href)),
+      headings
+        .map((item) => (item.href ? resolveHref(item.href)?.relPath : undefined))
+        .filter((relPath): relPath is string => Boolean(relPath)),
     )
     const treeChildren = node.children.filter((child) => !headingPages.has(child.relPath))
 
@@ -274,27 +300,6 @@ export function PageTree(): JSX.Element {
     const isActive = row.ownerRel === activeRel
     const paddingLeft = 8 + row.depth * 14 + 7 + (row.item.level - 1) * 7
 
-    // A heading that is nothing but a page link *is* the subpage: same indent
-    // as any other heading of that level, with the page icon added.
-    if (row.pageRel) {
-      return (
-        <button
-          key={`h-${row.ownerRel}-${row.index}`}
-          type="button"
-          className="toc-heading toc-heading--page"
-          style={{ paddingLeft }}
-          title={row.pageTitle ?? row.item.text}
-          onClick={() => void openPage(row.pageRel as string)}
-        >
-          <span className="toc-heading__tag">H{row.item.level}</span>
-          <span className="treerow__icon">{row.pageIcon ?? <PageGlyphIcon size={15} />}</span>
-          <span className="toc-heading__text toc-heading__text--page">
-            {row.pageTitle ?? row.item.text}
-          </span>
-        </button>
-      )
-    }
-
     return (
       <button
         key={`h-${row.ownerRel}-${row.index}`}
@@ -308,8 +313,12 @@ export function PageTree(): JSX.Element {
           else void openPage(row.ownerRel)
         }}
       >
-        <LevelIcon level={row.item.level} />
-        <span className="toc-heading__text">{row.item.text}</span>
+        {row.pageRel ? (
+          <PageLevelIcon level={row.item.level} />
+        ) : (
+          <LevelIcon level={row.item.level} />
+        )}
+        <span className="toc-heading__text">{row.pageTitle ?? row.item.text}</span>
       </button>
     )
   }
