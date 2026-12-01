@@ -178,4 +178,6 @@ export const zh = {
   'editor.slash.math': '公式',
   'editor.slash.mathHint': '公式块（$$…$$）',
   'editor.math.prompt': 'LaTeX，例如 E=mc^2',
+  'editor.block.delete': '删除这个区块',
+  'editor.block.cancel': '取消',
 } satisfies Record<MessageKey, string>

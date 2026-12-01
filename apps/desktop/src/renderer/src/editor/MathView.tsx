@@ -49,6 +49,7 @@ export function MathView({ node, updateAttributes, selected }: NodeViewProps): J
         <textarea
           ref={areaRef}
           className="nb-math__input"
+          style={{ caretColor: 'var(--nb-color-text)' }}
           value={draft}
           spellCheck={false}
           rows={block ? 3 : 1}

@@ -196,6 +196,8 @@ export const en = {
   'editor.slash.math': 'Formula',
   'editor.slash.mathHint': 'Block formula ($$…$$)',
   'editor.math.prompt': 'LaTeX, e.g. E=mc^2',
+  'editor.block.delete': 'Delete block',
+  'editor.block.cancel': 'Cancel',
 } as const
 
 export type MessageKey = keyof typeof en

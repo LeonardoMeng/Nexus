@@ -11,6 +11,7 @@ import { Annotation } from './Annotation'
 import { BlockId } from './BlockId'
 import { FlashHighlight } from './FlashHighlight'
 import { UniqueBlockIds } from './UniqueBlockIds'
+import { PageLinkStyle } from './PageLinkStyle'
 import { InlineMath, MathBlock } from './Math'
 import { mergeAttributes, type Extensions } from '@tiptap/core'
 import { resolveImageSrc } from './images'
@@ -52,6 +53,7 @@ export const editorExtensions: Extensions = [
   Styling,
   BlockId,
   UniqueBlockIds,
+  PageLinkStyle,
   FlashHighlight,
   Annotation,
   InlineMath,

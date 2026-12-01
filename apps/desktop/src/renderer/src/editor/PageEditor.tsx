@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import { editorExtensions } from './extensions'
@@ -9,6 +9,8 @@ import { setCurrentEditor } from './current'
 import { dedupePastedSlice } from './pasteIds'
 import { convertPastedMath } from './pasteMath'
 import { SelectionMenu, SlashMenu } from './Menus'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { useT } from '../i18n'
 
 const REMOTE_SRC = /^(?:https?:|data:)/i
 const importsInFlight = new Set<string>()
@@ -91,6 +93,11 @@ export function PageEditor({
   const outlineRef = useRef(onOutline)
   outlineRef.current = onOutline
   const editorRef = useRef<Editor | null>(null)
+  const t = useT()
+
+  // The block under the drag handle, for the right-click menu.
+  const [hoveredBlock, setHoveredBlock] = useState<{ node: PMNode; pos: number } | null>(null)
+  const [blockMenu, setBlockMenu] = useState<{ x: number; y: number } | null>(null)
 
   /** Paste or drop an image → store it under `images/` and insert a reference. */
   const insertImages = (files: FileList | null | undefined): boolean => {
@@ -150,6 +157,36 @@ export function PageEditor({
     editorRef.current = editor
   }, [editor])
 
+  /** Resolve the block at a point and open the block menu there. */
+  const openBlockMenu = (
+    probeX: number,
+    probeY: number,
+    menuX: number,
+    menuY: number,
+  ): void => {
+    if (!editor) return
+    const position = editor.view.posAtCoords({ left: probeX, top: probeY })
+    if (!position) return
+    const $pos = editor.state.doc.resolve(position.pos)
+    let depth = $pos.depth
+    while (depth > 1) depth -= 1
+    setHoveredBlock({ node: $pos.node(depth), pos: $pos.before(depth) })
+    setBlockMenu({ x: menuX, y: menuY })
+  }
+
+  // Right-click a block → menu with "delete".
+  useEffect(() => {
+    const dom = editor?.view.dom
+    if (!dom) return
+    const onContext = (event: MouseEvent) => {
+      event.preventDefault()
+      openBlockMenu(event.clientX, event.clientY, event.clientX, event.clientY)
+    }
+    dom.addEventListener('contextmenu', onContext)
+    return () => dom.removeEventListener('contextmenu', onContext)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
+
   // Load a different page into the same editor instance.
   useEffect(() => {
     if (!editor) return
@@ -178,7 +215,17 @@ export function PageEditor({
           // `left` centres the handle vertically against the hovered block.
           computePositionConfig={{ placement: 'left', strategy: 'absolute' }}
         >
-          <div className="drag-handle" title="拖拽移动区块">
+          <div
+            className="drag-handle"
+            title="拖拽移动区块，右键更多"
+            onContextMenu={(event) => {
+              event.preventDefault()
+              if (!editor) return
+              // The handle sits left of the text, so probe slightly to its right.
+              const rect = event.currentTarget.getBoundingClientRect()
+              openBlockMenu(rect.right + 24, rect.top + rect.height / 2, event.clientX, event.clientY)
+            }}
+          >
             <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden>
               <circle cx="3" cy="3" r="1.2" />
               <circle cx="7" cy="3" r="1.2" />
@@ -189,6 +236,35 @@ export function PageEditor({
             </svg>
           </div>
         </DragHandle>
+      )}
+      {blockMenu && hoveredBlock && editor && (
+        <div
+          className="blockmenu"
+          style={{ left: blockMenu.x, top: blockMenu.y }}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <button
+            type="button"
+            className="blockmenu__item"
+            onClick={() => {
+              const { from, to } = { from: hoveredBlock.pos, to: hoveredBlock.pos + hoveredBlock.node.nodeSize }
+              editor.chain().focus().deleteRange({ from, to }).run()
+              setBlockMenu(null)
+            }}
+          >
+            {t('editor.block.delete')}
+          </button>
+          <button
+            type="button"
+            className="blockmenu__item"
+            onClick={() => setBlockMenu(null)}
+          >
+            {t('editor.block.cancel')}
+          </button>
+        </div>
+      )}
+      {blockMenu && (
+        <div className="blockmenu__scrim" onMouseDown={() => setBlockMenu(null)} />
       )}
       <SelectionMenu editor={editor} />
       <SlashMenu editor={editor} />
