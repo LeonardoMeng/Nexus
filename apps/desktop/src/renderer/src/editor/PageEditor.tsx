@@ -7,6 +7,7 @@ import { docToMarkdown, markdownToHtml } from './markdown'
 import { useApp } from '../store'
 import { setCurrentEditor } from './current'
 import { dedupePastedSlice } from './pasteIds'
+import { convertPastedMath } from './pasteMath'
 import { SelectionMenu, SlashMenu } from './Menus'
 
 const REMOTE_SRC = /^(?:https?:|data:)/i
@@ -123,7 +124,11 @@ export function PageEditor({
           return true
         },
         handlePaste: (_view, event) => insertImages(event.clipboardData?.files),
-        transformPasted: (slice, view) => dedupePastedSlice(slice, view.state.doc),
+        transformPasted: (slice, view) =>
+          dedupePastedSlice(
+            convertPastedMath(slice, view.state.schema),
+            view.state.doc,
+          ),
         handleDrop: (_view, event) => insertImages((event as DragEvent).dataTransfer?.files),
       },
       onCreate: ({ editor: instance }) => {

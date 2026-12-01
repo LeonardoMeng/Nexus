@@ -66,11 +66,14 @@ export const mathBlockExtension = {
   name: 'mathBlock',
   level: 'block' as const,
   start(source: string): number | undefined {
-    const match = /^\$\$[ \t]*\n/.exec(source)
-    return match ? 0 : undefined
+    return source.startsWith('$$') ? 0 : undefined
   },
   tokenizer(source: string) {
-    const match = /^\$\$[ \t]*\n([\s\S]*?)\n\$\$[ \t]*(?:\n|$)/.exec(source)
+    // Both layouts are common: the fenced form written by our own serialiser,
+    // and a one-line `$$…$$` pasted straight from a paper or a chat.
+    const fenced = /^\$\$[ \t]*\n([\s\S]*?)\n\$\$[ \t]*(?:\n|$)/.exec(source)
+    const single = /^\$\$[ \t]*\n?([^\n][^\n]*?)[ \t]*\$\$[ \t]*(?:\n|$)/.exec(source)
+    const match = fenced ?? single
     if (!match) return undefined
     return {
       type: 'mathBlock',

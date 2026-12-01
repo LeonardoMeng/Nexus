@@ -1048,6 +1048,34 @@ try {
   check('保存后块公式原样写回', mathMarkdown.includes('$$'))
   check('价格文案原样保留', mathMarkdown.includes('$5 和 $10'))
 
+  // A display formula pasted from a paper arrives on a single line and never
+  // goes through the markdown parser, so paste has to convert it.
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(800)
+  await page.locator('.nb-editor p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await app.evaluate(({ clipboard }) =>
+    clipboard.writeText(String.raw`$$\text{Attention}(Q, K, V) = \text{softmax} V$$`),
+  )
+  await page.keyboard.press('Meta+v')
+  await page.waitForTimeout(900)
+  check('粘贴单行 $$ 变成公式块', (await page.locator('.nb-math-block').count()) >= 1)
+  check('粘贴后仍渲染成 KaTeX', (await page.locator('.nb-math-block .katex').count()) >= 1)
+
+  // Opening a file that stores the single-line form must work too.
+  await writeFile(
+    path.join(workDir, 'Attn.md'),
+    '---\ntitle: Attn\n---\n\n' +
+      String.raw`$$\text{Attention}(Q, K, V) = \text{softmax} V$$` +
+      '\n',
+    'utf8',
+  )
+  await page.waitForTimeout(1200)
+  await page.locator('.treerow', { hasText: 'Attn' }).first().click()
+  await page.waitForTimeout(900)
+  check('单行公式的文件也能打开', (await page.locator('.nb-math-block').count()) === 1, String(await page.locator('.nb-math-block').count()))
+
 await app.close()
 }
 
