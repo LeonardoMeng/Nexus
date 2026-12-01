@@ -189,6 +189,12 @@ export const en = {
   'editor.strike': 'Strikethrough',
   'editor.code': 'Inline code',
   'editor.link': 'Link',
+  'editor.math.edit': 'Click to edit the formula',
+  'editor.math.inline': 'Inline formula',
+  'editor.math.block': 'Formula block',
+  'editor.slash.math': 'Formula',
+  'editor.slash.mathHint': 'Block formula ($$…$$)',
+  'editor.math.prompt': 'LaTeX, e.g. E=mc^2',
 } as const
 
 export type MessageKey = keyof typeof en

@@ -171,4 +171,10 @@ export const zh = {
   'editor.strike': '删除线',
   'editor.code': '行内代码',
   'editor.link': '链接',
+  'editor.math.edit': '点击编辑公式',
+  'editor.math.inline': '行内公式',
+  'editor.math.block': '公式块',
+  'editor.slash.math': '公式',
+  'editor.slash.mathHint': '公式块（$$…$$）',
+  'editor.math.prompt': 'LaTeX，例如 E=mc^2',
 } satisfies Record<MessageKey, string>

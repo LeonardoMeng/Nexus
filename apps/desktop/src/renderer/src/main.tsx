@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { applyTextPreset, resolveInitialPreset } from './typography'
 import { useApp } from './store'
 import { App } from './App'
+import 'katex/dist/katex.min.css'
 import './styles/app.css'
 
 // Theme first, so the first paint already has the right tokens (no flash).

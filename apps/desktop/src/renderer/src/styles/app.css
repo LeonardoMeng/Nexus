@@ -2459,3 +2459,52 @@ body.is-resizing {
 .nb-annotation__body p:last-child {
   margin-bottom: 0;
 }
+
+
+/* ---------- math ---------- */
+
+.nb-math-inline {
+  display: inline;
+  padding: 0 2px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.nb-math-inline:hover,
+.nb-math-block:hover {
+  background: var(--nb-color-hover);
+}
+
+.nb-math-inline.is-selected,
+.nb-math-block.is-selected {
+  background: var(--nb-color-selection);
+}
+
+.nb-math-block {
+  display: block;
+  margin: 14px 0;
+  padding: 6px 4px;
+  border-radius: var(--nb-radius-sm);
+  text-align: center;
+  cursor: pointer;
+  overflow-x: auto;
+}
+
+.nb-math__input {
+  width: 100%;
+  font-family: var(--nb-font-mono, ui-monospace);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+  background: var(--nb-color-field);
+  border: 1px solid var(--nb-color-border-strong);
+  border-radius: var(--nb-radius-sm);
+  padding: 4px 6px;
+  resize: vertical;
+}
+
+.nb-math__error {
+  font-family: var(--nb-font-mono, ui-monospace);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-danger);
+  white-space: pre-wrap;
+}

@@ -141,6 +141,11 @@ export function SelectionMenu({ editor }: { editor: Editor | null }): JSX.Elemen
           {button('S', editor.isActive('strike'), () => chain().toggleStrike().run(), t('editor.strike'))}
           {button('</>', editor.isActive('code'), () => chain().toggleCode().run(), t('editor.code'))}
           {button('🔗', editor.isActive('link'), () => setLinkMode(true), t('editor.link'))}
+          {button('∑', editor.isActive('inlineMath'), () => {
+            const { from, to } = editor.state.selection
+            const text = editor.state.doc.textBetween(from, to, ' ').trim()
+            editor.chain().focus().deleteSelection().insertInlineMath(text || 'E=mc^2').run()
+          }, t('editor.math.inline'))}
           <span className="bubble__sep" aria-hidden />
           {STYLE_PRESETS.map((preset) => (
             <button
@@ -210,6 +215,15 @@ const SLASH_ITEMS: SlashItem[] = [
     run: (e) => e.chain().focus().insertContent({ type: 'callout', content: [{ type: 'paragraph' }] }).run(),
   },
   { key: 'code', labelKey: 'editor.slash.code', hintKey: 'editor.slash.codeHint', glyph: '{}', run: (e) => e.chain().focus().toggleCodeBlock().run() },
+  {
+    key: 'math',
+    labelKey: 'editor.slash.math',
+    hintKey: 'editor.slash.mathHint',
+    glyph: '∑',
+    run: (editor) => {
+      editor.chain().focus().insertMathBlock('E = mc^2').run()
+    },
+  },
   {
     key: 'annotation',
     labelKey: 'editor.slash.annotation',

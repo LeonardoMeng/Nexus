@@ -1,7 +1,10 @@
 import { marked } from 'marked'
 import type { JSONContent } from '@tiptap/core'
 
+import { mathExtensions } from './mathMarkdown'
+
 marked.setOptions({ gfm: true, breaks: false })
+marked.use({ extensions: mathExtensions })
 
 /**
  * Markdown → HTML for TipTap's parser.
@@ -152,6 +155,7 @@ function inlineToMarkdown(nodes: JSONContent[] | undefined): string {
         return node.marks?.length ? applyMarks(text, node.marks) : text
       }
       if (node.type === 'hardBreak') return '  \n'
+      if (node.type === 'inlineMath') return `$${String(node.attrs?.latex ?? '')}$`
       if (node.type === 'image') {
         return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`
       }
@@ -263,6 +267,8 @@ function blockToMarkdown(node: JSONContent, depth = 0): string {
         .join('\n')}`
       return anchor ? `<!-- @${anchor} -->\n\n${quote}` : quote
     }
+    case 'mathBlock':
+      return `$$\n${String(node.attrs?.latex ?? '')}\n$$`
     case 'image':
       return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`
     default:

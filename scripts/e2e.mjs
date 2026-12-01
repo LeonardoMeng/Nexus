@@ -1023,6 +1023,31 @@ try {
     orphanMarkdown.slice(-90),
   )
 
+  console.log('\n[26] 公式（行内 + 块）')
+  await writeFile(
+    path.join(workDir, 'Math.md'),
+    '---\ntitle: Math\n---\n\n行内 $E=mc^2$ 结束。\n\n价格是 $5 和 $10，不算公式。\n\n $$\n\\int_0^1 x^2\\,dx\n$$\n',
+    'utf8',
+  )
+  await page.waitForTimeout(1200)
+  await page.locator('.treerow', { hasText: 'Math' }).first().click()
+  await page.waitForTimeout(900)
+
+  check('行内公式渲染成节点', (await page.locator('.nb-math-inline').count()) === 1)
+  check('块公式渲染成节点', (await page.locator('.nb-math-block').count()) >= 1)
+  check('KaTeX 真的渲染了', (await page.locator('.katex').count()) >= 2)
+  const mathText = (await page.locator('.nb-editor').textContent()) ?? ''
+  check('价格里的美元符号没被吃掉', mathText.includes('$5 和 $10'), mathText.slice(0, 40))
+
+  await page.locator('.nb-editor p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 补充')
+  await page.waitForTimeout(1000)
+  const mathMarkdown = await readFile(path.join(workDir, 'Math.md'), 'utf8')
+  check('保存后行内公式原样写回', mathMarkdown.includes('$E=mc^2$'), mathMarkdown.slice(0, 60))
+  check('保存后块公式原样写回', mathMarkdown.includes('$$'))
+  check('价格文案原样保留', mathMarkdown.includes('$5 和 $10'))
+
 await app.close()
 }
 

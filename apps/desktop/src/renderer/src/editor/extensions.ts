@@ -11,6 +11,7 @@ import { Annotation } from './Annotation'
 import { BlockId } from './BlockId'
 import { FlashHighlight } from './FlashHighlight'
 import { UniqueBlockIds } from './UniqueBlockIds'
+import { InlineMath, MathBlock } from './Math'
 import { mergeAttributes, type Extensions } from '@tiptap/core'
 import { resolveImageSrc } from './images'
 import { translate } from '../../../shared/i18n'
@@ -53,6 +54,8 @@ export const editorExtensions: Extensions = [
   UniqueBlockIds,
   FlashHighlight,
   Annotation,
+  InlineMath,
+  MathBlock,
   Callout,
   TableKit.configure({ table: { resizable: false } }),
   Placeholder.configure({
