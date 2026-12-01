@@ -42,7 +42,8 @@ let root: string | null = null
 let cachedPages: PageNode[] | null = null
 let cachedAt = 0
 
-const IGNORED = new Set(['node_modules', '.git', '.cache', 'out', 'dist'])
+// `images` holds pasted pictures, not notes — it must never show up as a page.
+const IGNORED = new Set(['node_modules', '.git', '.cache', 'out', 'dist', 'images'])
 const HEAD_BYTES = 8192
 
 // ---------------------------------------------------------------- path safety

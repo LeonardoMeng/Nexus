@@ -108,9 +108,26 @@ function buildRows(
      */
     const resolveHref = (href: string): PageNode | undefined => {
       const clean = decodeURIComponent(href).replace(/^\.\//, '')
-      return (
+      const direct =
         findPage(ctx.pages, clean) ?? findPage(ctx.pages, `${node.relPath}/${clean}`) ?? undefined
-      )
+      if (direct) return direct
+
+      // Stale links (a rename that did not rewrite every target) still name the
+      // right file; match on the file name so the page is not listed twice.
+      const base = clean.slice(clean.lastIndexOf('/') + 1)
+      let byName: PageNode | undefined
+      const walk = (nodes: PageNode[]): void => {
+        for (const entry of nodes) {
+          if (byName) return
+          if (entry.relPath === base || entry.relPath.endsWith(`/${base}`)) {
+            byName = entry
+            return
+          }
+          walk(entry.children)
+        }
+      }
+      walk(ctx.pages)
+      return byName
     }
 
     const linkedRow = (item: OutlineItem, index: number): Row => {
