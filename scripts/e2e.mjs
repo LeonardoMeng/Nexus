@@ -684,10 +684,11 @@ try {
     .locator('.toc-heading')
     .first()
     .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  const firstTag = (await page.locator('.toc-heading__tag').first().textContent()) ?? 'H1'
   check(
-    '标题缩进是子页面的一半',
-    Math.round(headingIndent - rowIndent) === 7,
-    `${rowIndent} → ${headingIndent}`,
+    '标题缩进按 H 层级递进（每级 7px）',
+    Math.round(headingIndent - rowIndent) === 7 * Number(firstTag.slice(1)),
+    `${firstTag}: ${rowIndent} → ${headingIndent}`,
   )
   check('父页面标题显示在树里', (await page.locator('.toc-heading').count()) >= 1)
 

@@ -14,6 +14,8 @@ interface PageRow {
   kind: 'page'
   node: PageNode
   depth: number
+  /** Heading level this page hangs under (drives indent + the H chip). */
+  anchorLevel?: number
 }
 
 interface HeadingRow {
@@ -59,11 +61,16 @@ function anchorMap(node: PageNode, structure: DocStructure | undefined): Map<str
   return result
 }
 
-function buildRows(nodes: PageNode[], depth: number, ctx: BuildContext): Row[] {
+function buildRows(
+  nodes: PageNode[],
+  depth: number,
+  ctx: BuildContext,
+  anchorLevel?: number,
+): Row[] {
   const rows: Row[] = []
 
   for (const node of nodes) {
-    rows.push({ kind: 'page', node, depth })
+    rows.push({ kind: 'page', node, depth, anchorLevel })
 
     const isActive = node.relPath === ctx.activeRel
     const structure = ctx.structures[node.relPath]
@@ -124,7 +131,7 @@ function buildRows(nodes: PageNode[], depth: number, ctx: BuildContext): Row[] {
       if (!ctx.levels.includes(item.level)) return
       rows.push({ kind: 'heading', item, depth, ownerRel: node.relPath, index })
       const nested = grouped.get(index)
-      if (nested) rows.push(...buildRows(nested, depth + 1, ctx))
+      if (nested) rows.push(...buildRows(nested, depth + 1, ctx, item.level))
     })
 
     // Children that are not linked from the body stay at page level.
@@ -245,7 +252,7 @@ export function PageTree(): JSX.Element {
         key={`h-${row.ownerRel}-${row.index}`}
         type="button"
         className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
-        style={{ paddingLeft: 8 + row.depth * 14 + 7 }}
+        style={{ paddingLeft: 8 + row.depth * 14 + 7 + (row.item.level - 1) * 7 }}
         title={row.item.text}
         onClick={() => {
           if (isActive) scrollToHeading(row.index)
@@ -263,7 +270,7 @@ export function PageTree(): JSX.Element {
       {rows.map((row) => {
         if (row.kind === 'heading') return renderHeading(row)
 
-        const { node, depth } = row
+        const { node, depth, anchorLevel: rowAnchorLevel } = row
         const isActive = node.relPath === activeRel
         const isDropTarget = dropTarget?.relPath === node.relPath
         const hasChildren = node.children.length > 0
@@ -281,7 +288,13 @@ export function PageTree(): JSX.Element {
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={{ paddingLeft: 8 + depth * 14 }}
+              style={{
+                // Anchored subpages are positioned purely by their heading
+                // level: one slot below the heading they hang under.
+                paddingLeft: rowAnchorLevel
+                  ? 8 + 7 + rowAnchorLevel * 7
+                  : 8 + depth * 14,
+              }}
               draggable={renaming !== node.relPath}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = 'move'
@@ -332,7 +345,14 @@ export function PageTree(): JSX.Element {
                   }}
                 />
               ) : (
-                <span className="treerow__title">{node.title}</span>
+                <>
+                  {rowAnchorLevel ? (
+                    <span className="treerow__level" aria-hidden>
+                      H{rowAnchorLevel}
+                    </span>
+                  ) : null}
+                  <span className="treerow__title">{node.title}</span>
+                </>
               )}
 
               <button
