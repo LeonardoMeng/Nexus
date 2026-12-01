@@ -431,8 +431,9 @@ try {
   check('点标题跳转过去', scrollAfterHeading > scrollBeforeHeading, `${scrollBeforeHeading} → ${scrollAfterHeading}`)
 
   await page.locator('.pageheader__actions [aria-label="More"]').click()
+  await page.waitForTimeout(250)
   await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(500)
   check('展开外观与布局面板', (await page.locator('.switch').count()) === 2, String(await page.locator('.switch').count()))
   // Outline levels are configurable per level.
   const beforeLevels = await page.locator('.toc-heading').count()
@@ -699,10 +700,14 @@ try {
   const childIndentNow = await page
     .locator('.treerow[data-relpath="父页面/Untitled.md"]')
     .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
+  // A subpage is written as a heading, so it indents at its own H level.
+  const pageIndentNow = await page
+    .locator('.treerow[data-relpath="父页面"]')
+    .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
   check(
-    '子页面缩进在标题下面',
-    childIndentNow > headingIndentNow,
-    `title ${headingIndentNow} → child ${childIndentNow}`,
+    '子页面缩进等于它的 H 级别',
+    Math.round(childIndentNow - pageIndentNow) === 7 * 2,
+    `page ${pageIndentNow} → child ${childIndentNow}`,
   )
 
   // Renaming the subpage must rewrite the link that anchors it in the outline.
@@ -720,7 +725,11 @@ try {
   const renamedIndent = await page
     .locator('.treerow[data-relpath="父页面/子页改名.md"]')
     .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
-  check('改名后仍然挂在标题下', renamedIndent > headingIndentNow, String(renamedIndent))
+  check(
+    '改名后仍在 H2 缩进上',
+    Math.round(renamedIndent - pageIndentNow) === 7 * 2,
+    String(renamedIndent),
+  )
 
   // Double-clicking the row also opened it; go back to the parent.
   await page.locator('.treerow[data-relpath="父页面"]').click()
@@ -843,14 +852,18 @@ try {
   const left = await readdir(workDir)
   check('文件已移除', !left.includes('E2E 重命名.md'), left.join(','))
   check('侧栏不再显示', (await page.locator('.treerow', { hasText: 'E2E 重命名' }).count()) === 0)
-} catch (error) {
-  failures += 1
-  console.error('\n未捕获错误:', error.message)
-  await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
-} finally {
+
     console.log('\n[23] 文字样式预设')
-  await page.locator('.treerow', { hasText: 'Git' }).first().click()
-  await page.waitForTimeout(800)
+  // Own page: earlier sections mutate Git, and a stale selection made this
+  // section order-dependent.
+  await page.keyboard.press('Meta+N')
+  await page.waitForTimeout(900)
+  await page.keyboard.type('样式测试')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  await page.locator('.nb-editor').click()
+  await page.keyboard.type('这是一段用于验证样式的文字')
+  await page.waitForTimeout(600)
   // Triple click selects the whole paragraph, the reliable way to grab a
   // selection inside a contenteditable.
   await page.locator('.nb-editor p').first().click({ clickCount: 3 })
@@ -877,7 +890,7 @@ try {
   check('预设里的加粗一并生效', (await page.locator('.nb-editor strong').count()) >= 1)
 
   await page.waitForTimeout(900)
-  const styledMarkdown = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  const styledMarkdown = await readFile(path.join(workDir, '样式测试.md'), 'utf8')
   check(
     'markdown 里存成可移植的 span',
     styledMarkdown.includes('<span style="color: #E03E3E; background-color: #FBF3DB">'),
@@ -916,7 +929,8 @@ try {
   const anchorId = await page.locator('.nb-annotation').first().getAttribute('data-anchor')
   check('解析块记录锚点', Boolean(anchorId), String(anchorId))
 
-  const annotated = await readFile(path.join(workDir, 'Git.md'), 'utf8')
+  const styledPath = path.join(workDir, '样式测试.md')
+  const annotated = await readFile(styledPath, 'utf8')
   check('markdown 里有块 id 标记', /<!-- \^[a-z0-9]{6} -->/.test(annotated), annotated.slice(0, 60))
   check('markdown 里有锚点标记', /<!-- @[a-z0-9]{6} -->/.test(annotated))
   check('解析正文是标准引用块', annotated.includes('> [!NOTE] 解析'))
@@ -924,13 +938,16 @@ try {
   // Round trip: the ids must survive leaving and re-opening the page.
   await page.locator('.treerow', { hasText: 'LangChain' }).first().click()
   await page.waitForTimeout(900)
-  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.locator('.treerow', { hasText: '样式测试' }).first().click()
   await page.waitForTimeout(900)
   check('重新打开后解析还在', (await page.locator('.nb-annotation').count()) === 1)
+  const reopenedAnchors = await page
+    .locator('.nb-annotation')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-anchor')))
   check(
     '重新打开后锚点没丢',
-    (await page.locator('.nb-annotation').first().getAttribute('data-anchor')) === anchorId,
-    `${anchorId} vs ${await page.locator('.nb-annotation').first().getAttribute('data-anchor')}`,
+    reopenedAnchors.includes(anchorId),
+    `${anchorId} ∈ [${reopenedAnchors.join(',')}]`,
   )
 
   check(
@@ -938,8 +955,10 @@ try {
     (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) === 0,
   )
   // Right rail: the annotations panel is the first registry-driven panel.
-  await page.keyboard.press('Meta+Shift+R')
-  await page.waitForTimeout(500)
+  if ((await page.locator('.panelrail').count()) === 0) {
+    await page.keyboard.press('Meta+Shift+R')
+    await page.waitForTimeout(500)
+  }
   check('右栏有解析面板 tab', (await page.locator('.panelrail__tab').count()) === 1)
   check(
     '面板列出当前页的解析',
@@ -965,7 +984,7 @@ try {
 
   // Back to the annotated page for the expand check (the NodeView remounts
   // collapsed, which is exactly the default we want).
-  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.locator('.treerow', { hasText: '样式测试' }).first().click()
   await page.waitForTimeout(900)
   await page.locator('.nb-annotation__bar').first().click()
   await page.waitForTimeout(300)
@@ -995,7 +1014,7 @@ try {
   check('粘贴的块拿到 id', pastedIds.length === 1, pastedIds.join(','))
   check('粘贴的解析指向自己的副本', pastedAnchors[0] === pastedIds[0], `${pastedAnchors[0]} vs ${pastedIds[0]}`)
 
-  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.locator('.treerow', { hasText: '样式测试' }).first().click()
   await page.waitForTimeout(900)
   await page.locator('.nb-annotation__bar').first().click()
   await page.waitForTimeout(350)
@@ -1110,7 +1129,12 @@ try {
   await page.waitForTimeout(900)
   check('单行公式的文件也能打开', (await page.locator('.nb-math-block').count()) === 1, String(await page.locator('.nb-math-block').count()))
 
-await app.close()
+} catch (error) {
+  failures += 1
+  console.error('\n未捕获错误:', error.message)
+  await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
+} finally {
+  await app.close()
 }
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)

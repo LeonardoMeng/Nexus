@@ -90,6 +90,8 @@ export function orderBetween(prev: number | undefined, next: number | undefined)
 export interface HeadingItem {
   level: number
   text: string
+  /** Set when the heading is nothing but a link to another page. */
+  href?: string
 }
 
 /** Top-level H1–H3 headings of a markdown body, skipping fenced code. */
@@ -133,7 +135,16 @@ export function extractStructure(markdown: string): DocStructure {
 
     const heading = /^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line)
     if (heading) {
-      headings.push({ level: heading[1].length, text: heading[2] })
+      const body = heading[2]
+      // `## 🧠 [Title](Page.md)` — a subpage rendered *as* a heading, so its
+      // level is the only thing the outline needs to know.
+      const link = /^\s*\S*\s*\[[^\]]*\]\((?:<([^>]*)>|([^)]+))\)\s*$/.exec(body)
+      const href = link ? (link[1] ?? link[2] ?? '').trim() : ''
+      headings.push({
+        level: heading[1].length,
+        text: body.replace(/\[([^\]]*)\]\([^)]*\)/, '$1').trim(),
+        ...(href ? { href } : {}),
+      })
       continue
     }
 

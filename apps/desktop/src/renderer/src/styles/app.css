@@ -2523,3 +2523,11 @@ body.is-resizing {
   text-align: center;
   color: var(--nb-color-text-faint);
 }
+
+
+
+.treerow__title--page {
+  text-decoration: underline;
+  text-decoration-color: var(--nb-color-border-strong);
+  text-underline-offset: 2px;
+}

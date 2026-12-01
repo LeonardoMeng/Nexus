@@ -248,12 +248,17 @@ const SLASH_ITEMS: SlashItem[] = [
         editor
           .chain()
           .focus()
+          // The subpage is written as a heading that *is* a link: its level
+          // drives the outline indentation, and in the page it reads like a
+          // heading with an icon and an underline.
           .insertContent({
-            type: 'paragraph',
+            type: 'heading',
+            attrs: { level: 2 },
             content: [
+              { type: 'text', text: `${node.icon ?? '📄'} ` },
               {
                 type: 'text',
-                text: `📄 ${node.title}`,
+                text: node.title,
                 marks: [{ type: 'link', attrs: { href: node.relPath, target: '_blank' } }],
               },
             ],

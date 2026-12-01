@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { JSX } from 'react'
-import type { DocStructure, PageNode } from '@nl/core'
+import { findPage, type DocStructure, type PageNode } from '@nl/core'
 import { useApp } from '../store'
 import { useT } from '../i18n'
 import { ChevronRightIcon, PageGlyphIcon } from './Icons'
@@ -8,6 +8,7 @@ import { ChevronRightIcon, PageGlyphIcon } from './Icons'
 interface OutlineItem {
   level: number
   text: string
+  href?: string
 }
 
 interface PageRow {
@@ -16,6 +17,8 @@ interface PageRow {
   depth: number
   /** Heading level this page hangs under (drives indent + the H chip). */
   anchorLevel?: number
+  /** Rendered as an outline entry: no chevron, no nested children. */
+  leaf?: boolean
 }
 
 interface HeadingRow {
@@ -25,6 +28,10 @@ interface HeadingRow {
   ownerRel: string
   /** Index within the owner's heading list (for scroll-to). */
   index: number
+  /** Resolved page this heading links to (a subpage rendered as a heading). */
+  pageRel?: string
+  pageTitle?: string
+  pageIcon?: string
 }
 
 type Row = PageRow | HeadingRow
@@ -35,6 +42,7 @@ function parentOf(relPath: string): string | null {
 
 interface BuildContext {
   levels: number[]
+  pages: PageNode[]
   expanded: Record<string, boolean>
   activeRel: string | null
   liveOutline: OutlineItem[]
@@ -85,17 +93,33 @@ function buildRows(
 
     // A leaf page shows its outline too, but only children of an expanded
     // page are rendered.
+    /** A heading that is only a page link is that page, rendered in place. */
+    const linkedRow = (item: OutlineItem, index: number): Row => {
+      const page = item.href ? findPage(ctx.pages, item.href) : undefined
+      if (page) {
+        return { kind: 'page', node: page, depth, anchorLevel: item.level, leaf: true }
+      }
+      return { kind: 'heading', item, depth, ownerRel: node.relPath, index }
+    }
+
     if (node.children.length === 0) {
       headings.forEach((item, index) => {
         if (!ctx.levels.includes(item.level)) return
-        rows.push({ kind: 'heading', item, depth, ownerRel: node.relPath, index })
+        rows.push(linkedRow(item, index))
       })
       continue
     }
 
+    // A child page that is already shown as a heading row must not appear a
+    // second time as a tree row.
+    const headingPages = new Set(
+      headings.map((item) => item.href).filter((href): href is string => Boolean(href)),
+    )
+    const treeChildren = node.children.filter((child) => !headingPages.has(child.relPath))
+
     const anchors = anchorMap(node, structure)
     const byAnchor = new Map<number, PageNode[]>()
-    for (const child of node.children) {
+    for (const child of treeChildren) {
       const anchor = anchors.get(child.relPath) ?? -1
       const bucket = byAnchor.get(anchor) ?? []
       bucket.push(child)
@@ -129,7 +153,7 @@ function buildRows(
 
     headings.forEach((item, index) => {
       if (!ctx.levels.includes(item.level)) return
-      rows.push({ kind: 'heading', item, depth, ownerRel: node.relPath, index })
+      rows.push(linkedRow(item, index))
       const nested = grouped.get(index)
       if (nested) rows.push(...buildRows(nested, depth + 1, ctx, item.level))
     })
@@ -172,6 +196,7 @@ export function PageTree(): JSX.Element {
 
   const rows = buildRows(pages, 0, {
     levels,
+    pages,
     expanded,
     activeRel,
     liveOutline: outline,
@@ -247,12 +272,35 @@ export function PageTree(): JSX.Element {
 
   const renderHeading = (row: HeadingRow) => {
     const isActive = row.ownerRel === activeRel
+    const paddingLeft = 8 + row.depth * 14 + 7 + (row.item.level - 1) * 7
+
+    // A heading that is nothing but a page link *is* the subpage: same indent
+    // as any other heading of that level, with the page icon added.
+    if (row.pageRel) {
+      return (
+        <button
+          key={`h-${row.ownerRel}-${row.index}`}
+          type="button"
+          className="toc-heading toc-heading--page"
+          style={{ paddingLeft }}
+          title={row.pageTitle ?? row.item.text}
+          onClick={() => void openPage(row.pageRel as string)}
+        >
+          <span className="toc-heading__tag">H{row.item.level}</span>
+          <span className="treerow__icon">{row.pageIcon ?? <PageGlyphIcon size={15} />}</span>
+          <span className="toc-heading__text toc-heading__text--page">
+            {row.pageTitle ?? row.item.text}
+          </span>
+        </button>
+      )
+    }
+
     return (
       <button
         key={`h-${row.ownerRel}-${row.index}`}
         type="button"
         className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
-        style={{ paddingLeft: 8 + row.depth * 14 + 7 + (row.item.level - 1) * 7 }}
+        style={{ paddingLeft }}
         title={row.item.text}
         onClick={() => {
           if (isActive) scrollToHeading(row.index)
@@ -292,7 +340,7 @@ export function PageTree(): JSX.Element {
                 // Anchored subpages are positioned purely by their heading
                 // level: one slot below the heading they hang under.
                 paddingLeft: rowAnchorLevel
-                  ? 8 + 7 + rowAnchorLevel * 7
+                  ? 8 + 7 + (rowAnchorLevel - 1) * 7
                   : 8 + depth * 14,
               }}
               draggable={renaming !== node.relPath}
@@ -316,9 +364,16 @@ export function PageTree(): JSX.Element {
               }}
             >
               <span className="treerow__lead">
+                {rowAnchorLevel ? (
+                  <span className="treerow__level" aria-hidden>
+                    H{rowAnchorLevel}
+                  </span>
+                ) : null}
                 <span className="treerow__icon">{node.icon ?? <PageGlyphIcon size={15} />}</span>
                 <button
-                  className={`treerow__chevron${expanded[node.relPath] ? ' is-open' : ''}${hasChildren ? '' : ' is-hidden'}`}
+                  className={`treerow__chevron${expanded[node.relPath] ? ' is-open' : ''}${
+                    hasChildren && !row.leaf ? '' : ' is-hidden'
+                  }`}
                   type="button"
                   tabIndex={-1}
                   aria-label={t('tree.expand')}
@@ -346,12 +401,9 @@ export function PageTree(): JSX.Element {
                 />
               ) : (
                 <>
-                  {rowAnchorLevel ? (
-                    <span className="treerow__level" aria-hidden>
-                      H{rowAnchorLevel}
-                    </span>
-                  ) : null}
-                  <span className="treerow__title">{node.title}</span>
+                  <span className={`treerow__title${rowAnchorLevel ? ' treerow__title--page' : ''}`}>
+                    {node.title}
+                  </span>
                 </>
               )}
 
