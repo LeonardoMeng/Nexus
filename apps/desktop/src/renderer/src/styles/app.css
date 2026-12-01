@@ -2509,21 +2509,6 @@ body.is-resizing {
   white-space: pre-wrap;
 }
 
-/* ---------- H chip on subpage rows ---------- */
-
-.treerow__level {
-  flex: 0 0 auto;
-  min-width: 17px;
-  padding: 0 2px;
-  border-radius: 3px;
-  background: var(--nb-color-field);
-  font-size: var(--nb-font-micro);
-  line-height: 14px;
-  letter-spacing: 0.03em;
-  text-align: center;
-  color: var(--nb-color-text-faint);
-}
-
 
 
 .treerow__title--page {

@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 import { findPage, type DocStructure, type PageNode } from '@nl/core'
 import { useApp } from '../store'
 import { useT } from '../i18n'
-import { ChevronRightIcon, PageGlyphIcon } from './Icons'
+import { ChevronRightIcon, LevelIcon, PageGlyphIcon, PageLevelIcon } from './Icons'
 
 interface OutlineItem {
   level: number
@@ -300,6 +300,7 @@ export function PageTree(): JSX.Element {
         key={`h-${row.ownerRel}-${row.index}`}
         type="button"
         className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
+        data-level={row.item.level}
         style={{ paddingLeft }}
         title={row.item.text}
         onClick={() => {
@@ -307,7 +308,7 @@ export function PageTree(): JSX.Element {
           else void openPage(row.ownerRel)
         }}
       >
-        <span className="toc-heading__tag">H{row.item.level}</span>
+        <LevelIcon level={row.item.level} />
         <span className="toc-heading__text">{row.item.text}</span>
       </button>
     )
@@ -327,6 +328,7 @@ export function PageTree(): JSX.Element {
             <div
               role="treeitem"
               data-relpath={node.relPath}
+              data-level={rowAnchorLevel ?? undefined}
               aria-selected={isActive}
               className={[
                 'treerow',
@@ -365,11 +367,12 @@ export function PageTree(): JSX.Element {
             >
               <span className="treerow__lead">
                 {rowAnchorLevel ? (
-                  <span className="treerow__level" aria-hidden>
-                    H{rowAnchorLevel}
+                  <span className="treerow__icon">
+                    <PageLevelIcon level={rowAnchorLevel} />
                   </span>
-                ) : null}
-                <span className="treerow__icon">{node.icon ?? <PageGlyphIcon size={15} />}</span>
+                ) : (
+                  <span className="treerow__icon">{node.icon ?? <PageGlyphIcon size={15} />}</span>
+                )}
                 <button
                   className={`treerow__chevron${expanded[node.relPath] ? ' is-open' : ''}${
                     hasChildren && !row.leaf ? '' : ' is-hidden'

@@ -415,9 +415,13 @@ try {
   await page.waitForTimeout(600)
   const headingRows = await page.locator('.toc-heading').count()
   check(`侧栏里列出当前页 ${headingRows} 个标题`, headingRows >= 4, String(headingRows))
+  const headingLevels = await page
+    .locator('.toc-heading')
+    .evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-level'))))
   check(
-    '标题层级用 H1/H2/H3 标签区分',
-    (await page.locator('.toc-heading__tag').allTextContents()).every((tag) => /^H[1-4]$/.test(tag)),
+    '标题层级用 H1/H2/H3 标记',
+    headingLevels.length > 0 && headingLevels.every((level) => level >= 1 && level <= 4),
+    headingLevels.join(','),
   )
 
   const scrollBeforeHeading = await page.evaluate(
@@ -442,8 +446,12 @@ try {
   const afterLevels = await page.locator('.toc-heading').count()
   check('关掉 H3 后树里少了几条', afterLevels < beforeLevels, `${beforeLevels} → ${afterLevels}`)
   check(
-    '关掉后不再出现 H3 标签',
-    (await page.locator('.toc-heading__tag').allTextContents()).every((tag) => tag !== 'H3'),
+    '关掉后不再出现 H3 行',
+    (await page
+      .locator('.toc-heading')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-level')))).every(
+      (level) => level !== '3',
+    ),
   )
   await page.locator('.segmented__item', { hasText: 'H3' }).click()
   await page.waitForTimeout(400)
@@ -685,11 +693,13 @@ try {
     .locator('.toc-heading')
     .first()
     .evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
-  const firstTag = (await page.locator('.toc-heading__tag').first().textContent()) ?? 'H1'
+  const firstLevel = Number(
+    await page.locator('.toc-heading').first().getAttribute('data-level'),
+  )
   check(
     '标题缩进按 H 层级递进（每级 7px）',
-    Math.round(headingIndent - rowIndent) === 7 * Number(firstTag.slice(1)),
-    `${firstTag}: ${rowIndent} → ${headingIndent}`,
+    Math.round(headingIndent - rowIndent) === 7 * firstLevel,
+    `H${firstLevel}: ${rowIndent} → ${headingIndent}`,
   )
   check('父页面标题显示在树里', (await page.locator('.toc-heading').count()) >= 1)
 

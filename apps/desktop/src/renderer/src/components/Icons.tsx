@@ -275,3 +275,69 @@ export function CommentIcon({ size = 14, className }: IconProps) {
     </svg>
   )
 }
+
+/**
+ * Level markers for the outline.
+ *
+ * Two shapes share one 16×16 box so headings and page-linked headings line up
+ * on the same left edge: a bare level badge, and the same level fused into a
+ * page glyph (page as the base, level sitting on it).
+ */
+
+export function LevelIcon({ level, size = 16 }: { level: number; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect
+        x="0.75"
+        y="3.75"
+        width="14.5"
+        height="8.5"
+        rx="2"
+        fill="var(--nb-color-field)"
+        stroke="var(--nb-color-border-strong)"
+        strokeWidth="0.9"
+      />
+      <text
+        x="8"
+        y="8.2"
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize="6.4"
+        fontWeight="600"
+        letterSpacing="0.1"
+        fill="var(--nb-color-text-muted)"
+      >
+        H{level}
+      </text>
+    </svg>
+  )
+}
+
+export function PageLevelIcon({ level, size = 16 }: { level: number; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {/* page — same silhouette as PageGlyphIcon so the column stays even */}
+      <path
+        d="M3.1 1.7h6l3.9 3.9v8.7H3.1z"
+        fill="var(--nb-color-bg)"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinejoin="round"
+      />
+      <path d="M9.1 1.7v3.9H13" stroke="currentColor" strokeWidth="1.15" />
+      {/* level sits on the page itself */}
+      <text
+        x="8.1"
+        y="10.4"
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize="5.6"
+        fontWeight="600"
+        letterSpacing="0.05"
+        fill="currentColor"
+      >
+        H{level}
+      </text>
+    </svg>
+  )
+}
