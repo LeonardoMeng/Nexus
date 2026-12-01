@@ -10,6 +10,7 @@ import { Styling } from './Styling'
 import { Annotation } from './Annotation'
 import { BlockId } from './BlockId'
 import { FlashHighlight } from './FlashHighlight'
+import { UniqueBlockIds } from './UniqueBlockIds'
 import { mergeAttributes, type Extensions } from '@tiptap/core'
 import { resolveImageSrc } from './images'
 import { translate } from '../../../shared/i18n'
@@ -49,6 +50,7 @@ export const editorExtensions: Extensions = [
   Highlight,
   Styling,
   BlockId,
+  UniqueBlockIds,
   FlashHighlight,
   Annotation,
   Callout,

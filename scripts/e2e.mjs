@@ -955,6 +955,36 @@ try {
   await page.locator('.nb-annotation__bar').first().click()
   await page.waitForTimeout(300)
 
+  // Copying a block must not duplicate its id: paste it into a fresh page and
+  // the copy has to carry a new id, with its annotation following it.
+  await page.locator('.nb-editor').click()
+  await page.keyboard.press('Meta+a')
+  await page.keyboard.press('Meta+c')
+  await page.waitForTimeout(200)
+
+  await page.keyboard.press('Meta+N')
+  await page.waitForTimeout(900)
+  await page.keyboard.type('粘贴目标页')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  await page.locator('.nb-editor').click()
+  await page.keyboard.press('Meta+v')
+  await page.waitForTimeout(900)
+
+  const pastedIds = await page
+    .locator('.nb-editor [data-bid]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-bid')))
+  const pastedAnchors = await page
+    .locator('.nb-annotation')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-anchor')))
+  check('粘贴的块拿到 id', pastedIds.length === 1, pastedIds.join(','))
+  check('粘贴的解析指向自己的副本', pastedAnchors[0] === pastedIds[0], `${pastedAnchors[0]} vs ${pastedIds[0]}`)
+
+  await page.locator('.treerow', { hasText: 'Git' }).first().click()
+  await page.waitForTimeout(900)
+  await page.locator('.nb-annotation__bar').first().click()
+  await page.waitForTimeout(350)
+
   check(
     '点摘要条展开',
     (await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)) > 0,
