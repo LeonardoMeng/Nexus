@@ -2270,6 +2270,41 @@ body.is-resizing {
   text-align: left;
 }
 
+.panel-card__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+
+.panel-card__actions {
+  display: flex;
+  gap: 6px;
+  flex: 1 0 100%;
+  padding-top: 4px;
+}
+
+.panel-action {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--nb-radius-sm);
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-muted);
+  background: var(--nb-color-bg);
+  border: 1px solid var(--nb-color-border);
+}
+
+.panel-action:hover {
+  color: var(--nb-color-text);
+  border-color: var(--nb-color-border-strong);
+}
+
+.panel-action--danger:hover {
+  color: var(--nb-color-danger);
+}
+
 .panel-card:hover {
   background: var(--nb-color-hover);
 }

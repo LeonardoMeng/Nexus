@@ -53,10 +53,21 @@ export function markdownToHtml(markdown: string): string {
     const box = parsed.createElement('div')
 
     if (anchor) {
-      // Annotation: the marker remainder is the title, the rest is the body.
+      // Annotation: the first line of the marker paragraph is the title; any
+      // further lines (marked keeps soft breaks inside one paragraph) are the
+      // body, together with the following paragraphs.
       box.setAttribute('data-annotation', '')
       box.setAttribute('data-anchor', anchor)
-      box.setAttribute('data-title', title || '解析')
+      const lines = title.split('\n')
+      box.setAttribute('data-title', lines[0].trim() || '解析')
+
+      const inlineBody = lines.slice(1).join('\n').trim()
+      if (inlineBody) {
+        const paragraph = parsed.createElement('p')
+        paragraph.textContent = inlineBody
+        box.appendChild(paragraph)
+      }
+
       for (const child of Array.from(quote.children)) {
         if (child === first) continue
         box.appendChild(child.cloneNode(true))

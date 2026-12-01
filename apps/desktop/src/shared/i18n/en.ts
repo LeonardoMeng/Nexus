@@ -84,6 +84,8 @@ export const en = {
   'panel.annotations.empty': 'No annotations on this page yet. Select a block and press ⌘⇧M.',
   'panel.annotations.count': '{n} annotation(s)',
   'panel.annotations.orphan': 'anchor missing',
+  'panel.annotations.reanchor': 'Attach to block above',
+  'panel.annotations.delete': 'Delete annotation',
 
   // ---- outline column ---------------------------------------------------
   'toc.title': 'On this page',

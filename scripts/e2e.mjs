@@ -991,6 +991,38 @@ try {
     String(await page.locator('.nb-annotation__body').first().evaluate((el) => el.clientHeight)),
   )
 
+  console.log('\n[25] 孤儿解析的修复')
+  await writeFile(
+    path.join(workDir, 'Orphan.md'),
+    '---\ntitle: Orphan\n---\n\n第一段。\n\n<!-- @missing -->\n> [!NOTE] 解析\n> 锚点没了的解析\n',
+    'utf8',
+  )
+  await page.waitForTimeout(1200)
+  await page.locator('.treerow', { hasText: 'Orphan' }).first().click()
+  await page.waitForTimeout(900)
+
+  if ((await page.locator('.panelrail').count()) === 0) {
+    await page.keyboard.press('Meta+Shift+R')
+    await page.waitForTimeout(400)
+  }
+  check('孤儿解析被标出来', (await page.locator('.panel-card.is-orphan').count()) === 1, String(await page.locator('.panel-card').count()))
+  check('给了两个修复动作', (await page.locator('.panel-action').count()) === 2)
+
+  await page.locator('.panel-action').first().click()
+  await page.waitForTimeout(600)
+  check('重新锚定后不再是孤儿', (await page.locator('.panel-card.is-orphan').count()) === 0)
+  const repairedIds = await page
+    .locator('.nb-editor [data-bid]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-bid')))
+  check('上面的块补上了 id', repairedIds.length === 1, repairedIds.join(','))
+  await page.waitForTimeout(900)
+  const orphanMarkdown = await readFile(path.join(workDir, 'Orphan.md'), 'utf8')
+  check(
+    '文件里锚点跟着更新',
+    orphanMarkdown.includes(`<!-- @${repairedIds[0]} -->`) && orphanMarkdown.includes(`<!-- ^${repairedIds[0]} -->`),
+    orphanMarkdown.slice(-90),
+  )
+
 await app.close()
 }
 
