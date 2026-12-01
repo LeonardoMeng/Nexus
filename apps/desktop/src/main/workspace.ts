@@ -120,24 +120,44 @@ async function rewriteLinks(
   const base = root
   if (!base || oldRel === newRel) return
 
-  const encodedOld = encodeURI(oldRel)
-  const encodedNew = encodeURI(newRel)
+  // A destination containing spaces is written as `<path>` (CommonMark), which
+  // is exactly what our own serialiser does — both forms must be rewritten or
+  // the link silently keeps pointing at the old file.
+  const targets = (rel: string): string[] => {
+    const encoded = encodeURI(rel)
+    const list = new Set<string>([rel, ` <${rel}>`])
+    // Include the angle-bracket form without the leading space for in-place
+    // replacement below.
+    list.add(`<${rel}>`)
+    if (encoded !== rel) {
+      list.add(encoded)
+      list.add(`<${encoded}>`)
+    }
+    return Array.from(list)
+  }
 
   for (const abs of await listMarkdownFiles(base)) {
     const text = await fs.readFile(abs, 'utf8').catch(() => '')
     if (!text || !text.includes(oldRel)) continue
 
-    let next = text.split(`](${oldRel})`).join(`](${newRel})`)
-    if (encodedOld !== oldRel) next = next.split(`](${encodedOld})`).join(`](${encodedNew})`)
+    let next = text
+    for (const target of targets(oldRel)) {
+      const replacement = target.startsWith('<') ? `<${newRel}>` : newRel
+      next = next.split(`](${target})`).join(`](${replacement})`)
+    }
 
     // Refresh the auto-generated label ("📄 Untitled") as well, but never touch
     // custom link text.
     if (oldTitle !== newTitle) {
-      next = next
-        .split(`[${oldTitle}](${newRel})`)
-        .join(`[${newTitle}](${newRel})`)
-        .split(`[📄 ${oldTitle}](${newRel})`)
-        .join(`[📄 ${newTitle}](${newRel})`)
+      for (const target of targets(newRel)) {
+        const replacement = target.startsWith('<') ? `<${newRel}>` : newRel
+        void replacement
+        next = next
+          .split(`[${oldTitle}](${target})`)
+          .join(`[${newTitle}](${target})`)
+          .split(`[📄 ${oldTitle}](${target})`)
+          .join(`[📄 ${newTitle}](${target})`)
+      }
     }
 
     if (next !== text) await atomicWrite(abs, next)
@@ -339,7 +359,10 @@ export async function createChildPage(
   parentRelPath: string,
   title: string,
 ): Promise<{ node: PageNode; parentRelPath: string }> {
-  const parentAbs = resolveInside(parentRelPath)
+  // A folder page opened by its file path (`X/_index.md`) must act as the
+  // folder `X`; otherwise the index file gets converted into a sub-folder.
+  const parentRel = parentRelPath.replace(/(^|\/)_index\.md$/, '')
+  const parentAbs = resolveInside(parentRel)
   const stat = await fs.stat(parentAbs)
   let dirAbs: string
 
