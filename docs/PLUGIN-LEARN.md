@@ -355,3 +355,72 @@ interface Session {
 ## 修订：导入后不强制先过一遍
 
 原方案问"导入后是否先人工过一遍"——现在有了「知识点」页，导入后直接进列表，想删就删，不做一个额外的确认步骤。
+
+
+---
+
+# v0.3 · 数据层（已实现）
+
+## 范式：契约在前，实现在后
+
+```
+types.ts     Point / ReviewLog / LearnSettings / DataPort / nameKey
+store.ts     PointStore 接口 + 后端注册表（registerStoreBackend / createPointStore）
+jsonStore.ts JsonPointStore（v1 实现）+ mergeByName（导入合并规则）
+scoring.ts   调度算法（priority / pickNext / updateMastery / nextIntervalDays）
+```
+
+**上层只认 `PointStore`**：
+
+```ts
+interface PointStore {
+  kind: string
+  init(): Promise<void>
+  all(): Promise<Point[]>
+  get(id: string): Promise<Point | null>
+  upsert(points: Point[]): Promise<{ created: number; updated: number }>
+  remove(id: string): Promise<void>
+  log(entry: ReviewLog): Promise<void>
+  history(pointId: string, limit?: number): Promise<ReviewLog[]>
+  readSettings(): Promise<LearnSettings>
+  writeSettings(settings: LearnSettings): Promise<void>
+}
+```
+
+接入别的存储只需要：
+
+```ts
+registerStoreBackend('sqlite', (port) => new SqlitePointStore(port))
+const store = createPointStore('sqlite', dataPort)
+```
+
+UI、调度器、导入逻辑一行不改。
+
+## 为什么现在用 JSON
+
+| | 规模 | 结论 |
+|---|---|---|
+| 知识点 | 几百 ~ 几千 | 全量驻留内存，毫秒级 |
+| 复习日志 | 20/天 → 7k/年 | 十年 ~5MB |
+| 查询 | 4 种简单过滤 | 不需要索引 |
+
+触发换后端的条件（满足任一再换）：知识点 > 5 万、需要多进程共享、日志 > 100 万行。
+
+## 实现细节
+
+- **写串行化**：所有写操作走一条 promise 链，避免读-改-写交错
+- **日志只追加**：`reviews.jsonl` 一行一条，写坏一行只损失一行
+- **坏文件降级**：`points.json` 解析失败时返回空库而不是抛错
+- **合并语义**：`mergeByName` 按归一化名字（或别名）匹配，**保留 mastery 和历史**，只刷新断言与 topic 并集
+- **测试**：`npm run test:learn` —— 调度 8 条 + 数据层 15 条，全部用 Node 的 type-stripping 直接跑 `.ts`，无测试框架
+
+## 存储位置
+
+```
+~/.nexus/plugins/learn/
+├── points.json      { version, points[] }
+├── reviews.jsonl    一行一条
+└── settings.json    provider / model / dailyLimit / questionLanguage
+```
+
+API key **不在这里**（会进 git），单独存应用层。

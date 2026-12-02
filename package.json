@@ -18,7 +18,8 @@
     "lint:tokens": "node scripts/lint-tokens.mjs",
     "check": "npm run typecheck && npm run lint:tokens",
     "e2e": "node scripts/e2e.mjs",
-    "test:scoring": "node --experimental-strip-types scripts/scoring-test.mjs",
+    "test:scoring": "node --experimental-strip-types scripts/learn-scoring-test.mjs",
+    "test:learn": "npm run test:scoring && node --experimental-strip-types scripts/learn-store-test.mjs",
     "seed": "node scripts/seed-fixture.mjs"
   },
   "devDependencies": {
