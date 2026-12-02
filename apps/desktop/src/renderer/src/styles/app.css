@@ -2671,3 +2671,114 @@ body.is-resizing {
 .plugin-button:hover {
   background: var(--nb-color-hover);
 }
+
+/* ---------- learn plugin ---------- */
+
+.plugin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.plugin-input {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--nb-radius-sm);
+  border: 1px solid var(--nb-color-border-strong);
+  background: var(--nb-color-bg);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.plugin-count {
+  font-size: var(--nb-font-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nb-color-text-faint);
+}
+
+.pointlist {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pointlist__item {
+  padding: 10px 12px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-field);
+  border-left: 2px solid var(--nb-color-border-strong);
+}
+
+.pointlist__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pointlist__name {
+  font-size: var(--nb-font-small);
+  font-weight: 600;
+  color: var(--nb-color-text);
+}
+
+.pointlist__mastery {
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.pointlist__statement {
+  margin: 4px 0 0;
+  font-size: var(--nb-font-small);
+  line-height: 1.55;
+  color: var(--nb-color-text-muted);
+}
+
+.pointlist__topics {
+  margin: 6px 0 0;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.plugin-import {
+  border-top: 1px solid var(--nb-color-border);
+  padding-top: 18px;
+}
+
+.plugin-subtitle {
+  margin: 0 0 10px;
+  font-size: var(--nb-font-medium);
+  font-weight: 600;
+  color: var(--nb-color-text);
+}
+
+.plugin-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--nb-radius-sm);
+  border: 1px solid var(--nb-color-border-strong);
+  background: var(--nb-color-bg);
+  font-family: var(--nb-font-mono, ui-monospace);
+  font-size: var(--nb-font-small);
+  line-height: 1.5;
+  color: var(--nb-color-text);
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+.plugin-button--primary {
+  background: var(--nb-color-active);
+  border-color: var(--nb-color-border-strong);
+  font-weight: 600;
+}
+
+.plugin-error {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-danger);
+}

@@ -1,5 +1,5 @@
 import { BookOpenIcon } from '../components/Icons'
-import { LearnView } from './LearnDemo'
+import { LearnPlugin } from './learn/LearnPlugin'
 import type { PluginDefinition } from './types'
 
 /**
@@ -18,6 +18,6 @@ export const PLUGINS: PluginDefinition[] = [
       { id: 'points', titleKey: 'plugin.learn.points' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
-    View: LearnView,
+    View: LearnPlugin,
   },
 ]

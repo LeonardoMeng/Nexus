@@ -93,6 +93,17 @@ export const en = {
   'plugin.learn.pages': 'Pages in workspace',
   'plugin.learn.files': 'Plugin files',
   'plugin.learn.menu': 'Learn',
+  'plugin.learn.search': 'Search points…',
+  'plugin.learn.count': '{n} point(s)',
+  'plugin.learn.loading': 'Loading…',
+  'plugin.learn.import': 'Import JSON',
+  'plugin.learn.importPlaceholder': 'Paste the JSON produced by the prompt…',
+  'plugin.learn.preview': 'Preview',
+  'plugin.learn.apply': 'Apply — {created} new, {merged} merged',
+  'plugin.learn.topics': 'Topics',
+  'plugin.learn.pointsCount': 'Knowledge points',
+  'plugin.learn.backend': 'Storage',
+  'plugin.learn.reviewPending': '{n} point(s) never reviewed.',
 
   // ---- right-rail panels ------------------------------------------------
   'panel.annotations.title': 'Annotations',

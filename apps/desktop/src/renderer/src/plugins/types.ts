@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { PageNode } from '@nl/core'
+import type { DocStructure, HeadingItem, PageNode } from '@nl/core'
 import type { PageDocument } from '../../../shared/api'
 import type { MessageKey } from '../../../shared/i18n'
 
@@ -12,6 +12,9 @@ export interface PluginHostApi {
     /** Pages of the open workspace, parents before children. */
     pages(): Promise<PageNode[]>
     read(relPath: string): Promise<PageDocument>
+    /** Headings of a page, parsed by the host. */
+    outline(relPath: string): Promise<HeadingItem[]>
+    structure(relPath: string): Promise<DocStructure>
   }
   /**
    * Storage owned by this plugin, kept in the user's home directory

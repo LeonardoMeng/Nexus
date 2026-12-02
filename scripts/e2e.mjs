@@ -1141,12 +1141,38 @@ try {
   check('主区域渲染插件视图', (await page.locator('.plugin-page h1').count()) === 1)
 
   await page.locator('.pluginmenu__item', { hasText: 'Settings' }).click()
+  await page.waitForTimeout(600)
+  check('设置页显示主题数', (await page.locator('.plugin-facts dd').count()) === 3)
+
+  // Knowledge points: import a payload and see it listed.
+  await page.locator('.pluginmenu__item', { hasText: 'Knowledge points' }).click()
+  await page.waitForTimeout(400)
+  await page.locator('.plugin-textarea').fill(
+    JSON.stringify({
+      version: 1,
+      points: [
+        { name: 'Self-Attention', aliases: ['自注意力'], statement: '用 QKV 计算相关性' },
+        { name: 'Softmax', statement: '把分数变成概率分布' },
+      ],
+    }),
+  )
+  await page.locator('.plugin-button', { hasText: 'Preview' }).click()
   await page.waitForTimeout(300)
-  await page.locator('.plugin-button').first().click()
-  await page.waitForTimeout(700)
-  const pluginRoot = path.join(root, '.cache', 'plugin-root', 'learn')
-  const pluginFiles = await readdir(pluginRoot).catch(() => [])
-  check('插件数据落在独立目录', pluginFiles.includes('smoke.json'), pluginFiles.join(','))
+  check(
+    '导入预览显示新增数量',
+    ((await page.locator('.plugin-button--primary').textContent()) ?? '').includes('2'),
+  )
+  await page.locator('.plugin-button--primary').click()
+  await page.waitForTimeout(800)
+  check('导入后列出知识点', (await page.locator('.pointlist__item').count()) === 2)
+  const learnPoints = JSON.parse(
+    await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),
+  )
+  check('知识点落盘到插件目录', learnPoints.points.length === 2, String(learnPoints.points.length))
+  check(
+    '数据在插件自己的目录里',
+    (await readdir(path.join(root, '.cache', 'plugin-root'))).includes('learn'),
+  )
 
   await page.locator('.quicknav__item').first().click()
   await page.waitForTimeout(400)

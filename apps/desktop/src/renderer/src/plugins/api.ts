@@ -6,6 +6,8 @@ export function createPluginApi(pluginId: string): PluginHostApi {
     workspace: {
       pages: () => window.api.pages.scan(),
       read: (relPath) => window.api.pages.read(relPath),
+      outline: (relPath) => window.api.pages.outline(relPath),
+      structure: (relPath) => window.api.pages.structure(relPath),
     },
     data: {
       list: () => window.api.plugins.list(pluginId),

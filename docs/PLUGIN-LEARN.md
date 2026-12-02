@@ -424,3 +424,44 @@ UI、调度器、导入逻辑一行不改。
 ```
 
 API key **不在这里**（会进 git），单独存应用层。
+
+
+---
+
+# v0.4 · Topic 扫描与知识点页（已实现）
+
+## Topic 从笔记来，插件只读
+
+```ts
+buildTopics([{ relPath, title, headings }]): Topic[]
+```
+
+- 每个 H1–H3 一个 Topic，id 是**标题路径的 slug**（`ai/transformer/attention`）
+- H3 自动挂在它上面的 H2 下面（栈式回退）
+- 跨页面同名标题不冲突（路径里含页面名）
+- 中文 slug 可用（`人工智能/注意力机制`）
+
+**Topic 不落盘**：每次打开插件从工作区重建，笔记改了立刻反映。删掉的 Topic 不会影响已导入的 Point。
+
+## 知识点页
+
+- 列表：名称 · 掌握度 · 断言 · 所属 Topic（用 Topic 标题显示，不是 id）
+- 搜索：名字 / 别名 / 断言都能命中，大小写和连字符归一化
+- 导入：粘贴 JSON → **预览**（新增 N / 合并 M）→ 确认才写入
+- 设置页：主题数、知识点数、当前存储后端
+
+## 宿主新增能力
+
+`PluginHostApi.workspace` 增加 `outline(relPath)` 与 `structure(relPath)`——插件不自己解析 Markdown，用宿主已经解析好的结构。
+
+## 测试
+
+`npm run test:learn` 现在跑三组：
+
+| 文件 | 覆盖 |
+|---|---|
+| `learn-scoring-test.mjs` | 调度：新题优先、遗忘曲线、epsilon、掌握度更新、间隔上限 |
+| `learn-store-test.mjs` | 数据层：CRUD、JSONL、坏文件降级、合并语义 |
+| `learn-topics-test.mjs` | Topic：层级回退、slug、去重、跨页同名 |
+
+共 **32 条**断言，全部直接跑 `.ts`。
