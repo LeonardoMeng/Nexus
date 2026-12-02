@@ -25,6 +25,13 @@ export const VAR_MAP: readonly VarDef[] = [
   { name: '--nb-color-quote-bar', path: 'color.quoteBar' },
   { name: '--nb-color-overlay', path: 'color.overlay' },
   { name: '--nb-color-danger', path: 'color.danger' },
+  { name: '--nb-color-syntax-keyword', path: 'color.syntaxKeyword' },
+  { name: '--nb-color-syntax-string', path: 'color.syntaxString' },
+  { name: '--nb-color-syntax-comment', path: 'color.syntaxComment' },
+  { name: '--nb-color-syntax-number', path: 'color.syntaxNumber' },
+  { name: '--nb-color-syntax-function', path: 'color.syntaxFunction' },
+  { name: '--nb-color-syntax-type', path: 'color.syntaxType' },
+  { name: '--nb-color-syntax-operator', path: 'color.syntaxOperator' },
 
   // layout
   { name: '--nb-sidebar-width', path: 'layout.sidebarWidth', unit: 'px' },

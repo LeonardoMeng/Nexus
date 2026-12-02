@@ -5,6 +5,7 @@ import { useApp } from './store'
 import { App } from './App'
 import 'katex/dist/katex.min.css'
 import './styles/app.css'
+import './styles/editor.css'
 
 // Theme first, so the first paint already has the right tokens (no flash).
 applyTextPreset(resolveInitialPreset())

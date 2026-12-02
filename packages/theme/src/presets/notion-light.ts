@@ -27,6 +27,13 @@ export const notionLight: Theme = {
     quoteBar: '#2C2C2C',
     overlay: 'rgba(15, 15, 15, 0.18)',
     danger: '#EB5757',
+    syntaxKeyword: '#AD3E9B',
+    syntaxString: '#448361',
+    syntaxComment: '#B0AEAB',
+    syntaxNumber: '#D9730D',
+    syntaxFunction: '#337EA9',
+    syntaxType: '#9A6BB5',
+    syntaxOperator: '#787774',
   },
   layout: {
     sidebarWidth: 240,

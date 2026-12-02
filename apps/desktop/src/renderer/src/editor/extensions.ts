@@ -12,6 +12,7 @@ import { BlockId } from './BlockId'
 import { FlashHighlight } from './FlashHighlight'
 import { UniqueBlockIds } from './UniqueBlockIds'
 import { PageLink } from './PageLink'
+import { CodeBlock } from './CodeBlock'
 import { PageLinkStyle } from './PageLinkStyle'
 import { InlineMath, MathBlock } from './Math'
 import { mergeAttributes, type Extensions } from '@tiptap/core'
@@ -45,7 +46,7 @@ export const editorExtensions: Extensions = [
       autolink: true,
       HTMLAttributes: { rel: 'noreferrer', target: '_blank' },
     },
-    codeBlock: {},
+    codeBlock: false, // replaced by CodeBlock (syntax highlighting)
   }),
   TaskList,
   TaskItem.configure({ nested: true }),
@@ -55,6 +56,7 @@ export const editorExtensions: Extensions = [
   BlockId,
   UniqueBlockIds,
   PageLink,
+  CodeBlock,
   PageLinkStyle,
   FlashHighlight,
   Annotation,

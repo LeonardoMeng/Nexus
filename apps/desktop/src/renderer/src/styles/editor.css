@@ -41,3 +41,75 @@
   margin: 4px 0;
   overflow-x: auto;
 }
+
+/* ---------- syntax highlighting (highlight.js classes via lowlight) ---------- */
+
+.nb-editor pre .hljs-keyword,
+.nb-editor pre .hljs-built_in,
+.nb-editor pre .hljs-literal,
+.nb-editor pre .hljs-selector-tag {
+  color: var(--nb-color-syntax-keyword);
+}
+
+.nb-editor pre .hljs-string,
+.nb-editor pre .hljs-regexp,
+.nb-editor pre .hljs-symbol,
+.nb-editor pre .hljs-attr {
+  color: var(--nb-color-syntax-string);
+}
+
+.nb-editor pre .hljs-comment,
+.nb-editor pre .hljs-quote {
+  color: var(--nb-color-syntax-comment);
+  font-style: italic;
+}
+
+.nb-editor pre .hljs-number,
+.nb-editor pre .hljs-params {
+  color: var(--nb-color-syntax-number);
+}
+
+.nb-editor pre .hljs-title,
+.nb-editor pre .hljs-title.function_,
+.nb-editor pre .hljs-name {
+  color: var(--nb-color-syntax-function);
+}
+
+.nb-editor pre .hljs-type,
+.nb-editor pre .hljs-class .hljs-title,
+.nb-editor pre .hljs-title.class_,
+.nb-editor pre .hljs-variable.language_ {
+  color: var(--nb-color-syntax-type);
+}
+
+.nb-editor pre .hljs-operator,
+.nb-editor pre .hljs-punctuation,
+.nb-editor pre .hljs-meta {
+  color: var(--nb-color-syntax-operator);
+}
+
+/* Language picker sits on the fence, visible on hover. */
+.nb-code-wrap {
+  position: relative;
+}
+
+.nb-code__lang {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-bg);
+  border: 1px solid var(--nb-color-border);
+  color: var(--nb-color-text-muted);
+  font-size: var(--nb-font-micro);
+  font-family: var(--nb-font-mono);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.nb-code-wrap:hover .nb-code__lang,
+.nb-code__lang:focus {
+  opacity: 1;
+}

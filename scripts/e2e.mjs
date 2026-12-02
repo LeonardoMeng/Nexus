@@ -800,6 +800,17 @@ try {
   }
 
 
+  // Code blocks highlight per language; the picker writes the fence info string.
+  await page.locator('.nb-editor p').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```python')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('def add(a, b):')
+  await page.waitForTimeout(900)
+  check('代码块有高亮', (await page.locator('.nb-editor .hljs-keyword').count()) >= 1)
+  check('语言选择器显示 python', (await page.locator('.nb-code__lang').last().inputValue()) === 'python')
+
   // Display maths typed in one go renders immediately and keeps its backslashes.
   await page.locator('.nb-editor p').last().click()
   await page.keyboard.press('End')

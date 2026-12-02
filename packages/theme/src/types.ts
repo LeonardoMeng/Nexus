@@ -26,6 +26,14 @@ export interface ThemeColor {
   quoteBar: string
   overlay: string
   danger: string
+  /** Syntax highlighting for fenced code. */
+  syntaxKeyword: string
+  syntaxString: string
+  syntaxComment: string
+  syntaxNumber: string
+  syntaxFunction: string
+  syntaxType: string
+  syntaxOperator: string
 }
 
 export interface ThemeLayout {
