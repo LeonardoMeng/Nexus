@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { isDue } from './scoring.ts'
+import { compareSiblings } from './topics.ts'
 import type { Point, ReviewLog, StoredTopic } from './types.ts'
 
 interface Node {
@@ -19,7 +20,7 @@ function toTree(topics: StoredTopic[]): Node[] {
     else roots.push(node)
   }
   const sort = (list: Node[]): void => {
-    list.sort((a, b) => a.topic.key.localeCompare(b.topic.key))
+    list.sort((a, b) => compareSiblings(a.topic, b.topic))
     list.forEach((node) => sort(node.children))
   }
   sort(roots)

@@ -181,10 +181,17 @@ export function TopicDialog({
   const [title, setTitle] = useState('')
   const [parent, setParent] = useState(defaultParent ?? '')
   const [concept, setConcept] = useState('')
+  const [order, setOrder] = useState('')
 
   const parentPath = parent ? (topics.find((topic) => topic.key === parent)?.path ?? []) : []
   const path = [...parentPath, title.trim()]
   const valid = title.trim().length > 0
+
+  // Siblings under the chosen parent; default order puts the new one last.
+  const siblings = topics.filter(
+    (topic) => topic.path.slice(0, -1).join('/') === parentPath.join('/') && topic.path.length === parentPath.length + 1,
+  )
+  const nextOrder = siblings.reduce((max, topic) => Math.max(max, topic.order ?? 0), 0) + 1
 
   return (
     <Shell
@@ -209,6 +216,7 @@ export function TopicDialog({
                   level: path.length,
                   pageRel: '',
                   concept: concept.trim() || undefined,
+                  order: order.trim() === '' ? nextOrder : Number(order),
                   importedAt: new Date().toISOString(),
                 }),
               ).then(onClose)
@@ -244,6 +252,17 @@ export function TopicDialog({
           ))}
         </select>,
         'parent',
+      )}
+      {field(
+        t('plugin.learn.fieldOrder'),
+        <input
+          className="plugin-input"
+          type="number"
+          placeholder={String(nextOrder)}
+          value={order}
+          onChange={(event) => setOrder(event.target.value)}
+        />,
+        'order',
       )}
       {field(
         t('plugin.learn.fieldConcept'),

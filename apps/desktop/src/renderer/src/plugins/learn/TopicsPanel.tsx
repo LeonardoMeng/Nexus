@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { PlusIcon } from '../../components/Icons'
 import { ImportDialog } from './ImportDialog'
+import { compareSiblings } from './topics.ts'
 import type { Point, StoredTopic } from './types.ts'
 
 interface Node {
@@ -24,7 +25,7 @@ function toTree(topics: StoredTopic[]): Node[] {
   }
 
   const sort = (list: Node[]): void => {
-    list.sort((a, b) => a.topic.path.join('/').localeCompare(b.topic.path.join('/')))
+    list.sort((a, b) => compareSiblings(a.topic, b.topic))
     list.forEach((node) => sort(node.children))
   }
   sort(roots)

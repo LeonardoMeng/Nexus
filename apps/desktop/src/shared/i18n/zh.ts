@@ -96,6 +96,7 @@ export const zh = {
   'plugin.learn.fieldAliases': '别名',
   'plugin.learn.fieldAliasesHint': '用逗号分隔',
   'plugin.learn.fieldDetail': '补充说明',
+  'plugin.learn.fieldOrder': '同级排序',
   'plugin.learn.fieldConcept': '概念',
   'plugin.learn.fieldConceptHint': '把不同范围下的同一概念归组',
   'plugin.learn.noParent': '无（顶层）',

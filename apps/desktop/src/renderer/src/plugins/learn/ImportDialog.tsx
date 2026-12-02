@@ -51,6 +51,7 @@ export function parseImport(raw: string): ParsedImport {
           level: path.length,
           pageRel: '',
           importedAt: now,
+          order: typeof entry.order === 'number' ? entry.order : undefined,
         })
       }
     }

@@ -113,6 +113,7 @@ export const en = {
   'plugin.learn.fieldAliases': 'Aliases',
   'plugin.learn.fieldAliasesHint': 'Comma separated',
   'plugin.learn.fieldDetail': 'Detail',
+  'plugin.learn.fieldOrder': 'Order (among siblings)',
   'plugin.learn.fieldConcept': 'Concept',
   'plugin.learn.fieldConceptHint': 'Groups the same concept across scopes',
   'plugin.learn.noParent': 'None (root)',

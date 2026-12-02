@@ -38,6 +38,8 @@ export interface StoredTopic {
   importedAt: string
   /** Cross-scope grouping label (e.g. "python"); optional. */
   concept?: string
+  /** Position among siblings (same parent). Missing = last. */
+  order?: number
 }
 
 /**

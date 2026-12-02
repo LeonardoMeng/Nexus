@@ -1,4 +1,4 @@
-import { buildTopics, diffTopics, retargetPoints, slugifyPath, topicKey } from '../apps/desktop/src/renderer/src/plugins/learn/topics.ts'
+import { buildTopics, compareSiblings, diffTopics, retargetPoints, slugifyPath, topicKey } from '../apps/desktop/src/renderer/src/plugins/learn/topics.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -64,6 +64,14 @@ const retargeted = retargetPoints([point], moved.changed)
 chk('移动后知识点跟着改指向', retargeted.points[0].topics[0] === 'ai/attention',
   `${point.topics[0]} → ${retargeted.points[0].topics[0]}`)
 chk('记录了受影响的点数', retargeted.touched === 1)
+
+// ---- sibling order -------------------------------------------------------
+const sibling = (key, order) => ({ key, id: key, path: key.split('/'), level: 2, pageRel: '', importedAt: '', order })
+const sorted = [sibling('a/Zebra', 1), sibling('a/Alpha', 2), sibling('a/Nope', undefined)].sort(compareSiblings)
+chk('按 order 排序而不是字母', sorted.map((t) => t.path.at(-1)).join(',') === 'Zebra,Alpha,Nope',
+  sorted.map((t) => t.path.at(-1)).join(','))
+chk('没有 order 的排最后', sorted.at(-1).path.at(-1) === 'Nope')
+chk('order 相同回退到 key', ['b', 'a'].map((k) => sibling(k, 1)).sort(compareSiblings)[0].key === 'a')
 
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')

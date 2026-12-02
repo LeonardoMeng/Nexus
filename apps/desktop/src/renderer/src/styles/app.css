@@ -3418,27 +3418,52 @@ body.is-resizing {
   color: var(--nb-color-text-muted);
 }
 
-/* H1–H4 read as a hierarchy without taking much room. */
+/* H1–H4 differ by weight, colour and a small indent — not by size, so the tree
+   stays compact while the levels remain readable. */
+.dashrow[data-level='1'] {
+  padding-left: 2px;
+  border-top: 1px solid var(--nb-color-border);
+}
+.dashrow[data-level='1']:first-child {
+  border-top: none;
+}
 .dashrow[data-level='1'] .dashrow__title {
-  font-size: var(--nb-font-small);
+  font-size: var(--nb-font-ui);
   font-weight: 600;
   color: var(--nb-color-text);
+  letter-spacing: -0.005em;
+}
+.dashrow[data-level='2'] {
+  padding-left: 16px;
 }
 .dashrow[data-level='2'] .dashrow__title {
   font-size: var(--nb-font-small);
   font-weight: 500;
   color: var(--nb-color-text);
 }
+.dashrow[data-level='3'] {
+  padding-left: 32px;
+}
 .dashrow[data-level='3'] .dashrow__title {
   font-size: var(--nb-font-small);
+  font-weight: 400;
+  color: var(--nb-color-text-muted);
+}
+.dashrow[data-level='4'] {
+  padding-left: 48px;
 }
 .dashrow[data-level='4'] .dashrow__title {
   font-size: var(--nb-font-micro);
+  font-weight: 400;
+  color: var(--nb-color-text-faint);
 }
-.dashrow[data-level='1'] { padding-left: 2px; }
-.dashrow[data-level='2'] { padding-left: 12px; }
-.dashrow[data-level='3'] { padding-left: 24px; }
-.dashrow[data-level='4'] { padding-left: 36px; }
+
+/* Indent guides: a faint tick marking each level change. */
+.dashrow[data-level='2'] .dashrow__toggle::before,
+.dashrow[data-level='3'] .dashrow__toggle::before,
+.dashrow[data-level='4'] .dashrow__toggle::before {
+  content: '';
+}
 
 .dashrow:hover {
   background: var(--nb-color-hover);
@@ -3446,7 +3471,6 @@ body.is-resizing {
 
 .dashrow.is-selected {
   background: var(--nb-color-active);
-  color: var(--nb-color-text);
 }
 
 .dashrow__toggle {
