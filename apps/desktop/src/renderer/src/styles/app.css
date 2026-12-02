@@ -3083,3 +3083,61 @@ body.is-resizing {
 .modal__spacer {
   flex: 1 1 auto;
 }
+
+/* ---------- learn: topic tree ---------- */
+
+.topictree {
+  border-top: 1px solid var(--nb-color-border);
+  padding-top: 4px;
+}
+
+.topicrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  border-radius: var(--nb-radius-sm);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.topicrow:hover {
+  background: var(--nb-color-hover);
+}
+
+.topicrow__title {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topicrow__count {
+  flex: 0 0 auto;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.topicrow__action {
+  flex: 0 0 auto;
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 0 8px;
+  height: 22px;
+  border-radius: var(--nb-radius-sm);
+  font-size: var(--nb-font-micro);
+  color: var(--nb-text-muted);
+  color: var(--nb-color-text-muted);
+  border: 1px solid var(--nb-color-border);
+  opacity: 0;
+}
+
+.topicrow:hover .topicrow__action {
+  opacity: 1;
+}
+
+.topicrow__action:hover {
+  color: var(--nb-color-text);
+  border-color: var(--nb-color-border-strong);
+}

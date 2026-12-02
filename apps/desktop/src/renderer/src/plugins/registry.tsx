@@ -16,8 +16,8 @@ export const PLUGINS: PluginDefinition[] = [
     screens: [
       { id: 'dashboard', titleKey: 'plugin.learn.dashboard' },
       { id: 'review', titleKey: 'plugin.learn.review' },
-      { id: 'topics', titleKey: 'plugin.learn.topicsMenu', groupKey: 'plugin.learn.atlas' },
-      { id: 'points', titleKey: 'plugin.learn.points', groupKey: 'plugin.learn.atlas' },
+      { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
+      { id: 'points', titleKey: 'plugin.learn.points' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,

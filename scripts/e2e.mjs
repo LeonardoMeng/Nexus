@@ -1152,26 +1152,41 @@ try {
   await page.waitForTimeout(600)
   check('设置页显示主题数', (await page.locator('.plugin-facts dd').count()) === 3)
 
-  // Topics: scan → import → nothing left to import.
+  // Topics: import a JSON outline, then switch between tree and table.
   await page.locator('.pluginmenu__item', { hasText: 'Topics' }).click()
   await page.waitForTimeout(400)
-  await page.locator('.plugin-button', { hasText: 'Scan workspace' }).click()
-  await page.waitForTimeout(1800)
-  const newTopics = await page.locator('.topiclist__item').count()
-  check('扫描出新主题', newTopics > 0, String(newTopics))
-  await page.locator('.plugin-button--primary').click()
-  await page.waitForTimeout(900)
-  await page.locator('.plugin-button', { hasText: 'Scan workspace' }).click()
-  await page.waitForTimeout(800)
+  await page.locator('.ptable__bar .plugin-button--primary, .plugin-toolbar .plugin-button--primary')
+    .first()
+    .click()
+  await page.waitForTimeout(300)
+  check('Topics 导入弹窗打开', (await page.locator('.modal').count()) === 1)
+  await page.locator('.modal__foot .plugin-button--primary').isDisabled()
+  await page.locator('.modal__body').fill(
+    JSON.stringify({
+      version: 1,
+      root: 'AI',
+      topics: [
+        { title: 'Basics', parent: 'AI' },
+        { title: 'Machine Learning', parent: 'AI' },
+      ],
+    }),
+  )
+  await page.locator('.plugin-button', { hasText: 'Preview' }).click()
+  await page.waitForTimeout(300)
   check(
-    '已入库的主题不再显示',
-    (await page.locator('.topiclist__item').count()) === 0 &&
-      ((await page.locator('.plugin-page__meta').textContent()) ?? '').includes('already up to date'),
+    '主题预览显示数量',
+    ((await page.locator('.modal__summary').textContent()) ?? '').includes('3 new topic'),
   )
-  const topicsFile = JSON.parse(
-    await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'topics.json'), 'utf8'),
+  await page.locator('.modal__foot .plugin-button--primary').click()
+  await page.waitForTimeout(800)
+  check('树形视图列出主题', (await page.locator('.topicrow').count()) === 3)
+  await page.locator('.segmented__item', { hasText: 'Table' }).click()
+  await page.waitForTimeout(300)
+  check('表格视图有父级列', (await page.locator('.ptable__table th').allTextContents()).includes('Parent'))
+  check(
+    '父级列显示路径',
+    (await page.locator('.ptable__table tbody tr').allTextContents()).some((row) => row.includes('AI')),
   )
-  check('主题落盘', topicsFile.topics.length === newTopics, String(topicsFile.topics.length))
 
   // Knowledge points: import through the modal, then check the table.
   await page.locator('.pluginmenu__item', { hasText: 'Knowledge points' }).click()
@@ -1201,7 +1216,6 @@ try {
   await page.locator('.plugin-button', { hasText: 'Preview' }).click()
   await page.waitForTimeout(300)
   const summary = (await page.locator('.modal__summary').textContent()) ?? ''
-  check('预览显示主题数量', summary.includes('3 new topic'), summary)
   check('预览显示知识点数量', summary.includes('2 new'), summary)
   await page.locator('.modal__foot .plugin-button--primary').click()
   await page.waitForTimeout(800)
