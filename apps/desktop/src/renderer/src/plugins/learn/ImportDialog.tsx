@@ -1,15 +1,63 @@
 import { useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
-import type { Point } from './types.ts'
+import type { Point, StoredTopic } from './types.ts'
 import { mergeByName } from './jsonStore.ts'
+import { slugifyPath } from './topics.ts'
 
-/** Parses the payload produced by the plugin's prompt. */
-export function parseImport(raw: string): { points: Point[]; error: string | null } {
+export interface ParsedImport {
+  points: Point[]
+  /** Topics declared in the payload, keyed by their path. */
+  topics: StoredTopic[]
+  error: string | null
+}
+
+/**
+ * Reads the prompt's payload.
+ *
+ * Shape (see docs/plugins/learn-import-example.json):
+ *   { "root": "AI", "topics": [{ "title", "parent" }], "points": [{ … }] }
+ * Topic ids are slugs of their full path, so a topic can be referenced from a
+ * point by writing the path in `topics`.
+ */
+export function parseImport(raw: string): ParsedImport {
   try {
-    const parsed = JSON.parse(raw) as { points?: unknown }
+    const parsed = JSON.parse(raw) as { points?: unknown; topics?: unknown; root?: unknown }
     const list = Array.isArray(parsed?.points) ? parsed.points : Array.isArray(parsed) ? parsed : null
-    if (!list) return { points: [], error: 'missing "points" array' }
+    const rootTitle = typeof parsed?.root === 'string' ? parsed.root : ''
+
+    const topics: StoredTopic[] = []
+    if (Array.isArray(parsed?.topics)) {
+      const now = new Date().toISOString()
+      if (rootTitle) {
+        topics.push({
+          key: rootTitle,
+          id: slugifyPath([rootTitle]),
+          path: [rootTitle],
+          level: 1,
+          pageRel: '',
+          importedAt: now,
+        })
+      }
+      for (const entry of parsed.topics as Record<string, unknown>[]) {
+        const title = typeof entry.title === 'string' ? entry.title.trim() : ''
+        if (!title) continue
+        const parent = typeof entry.parent === 'string' ? entry.parent : rootTitle
+        const path = [...(parent ? parent.split('/') : []), title]
+        topics.push({
+          key: path.join('/'),
+          id: slugifyPath(path),
+          path,
+          level: path.length,
+          pageRel: '',
+          importedAt: now,
+        })
+      }
+    }
+
+    if (!list) {
+      return { points: [], topics, error: topics.length > 0 ? null : 'missing "points" array' }
+    }
 
     const now = new Date().toISOString()
     const points: Point[] = []
@@ -35,27 +83,37 @@ export function parseImport(raw: string): { points: Point[]; error: string | nul
         dueAt: null,
       })
     }
-    return { points, error: points.length === 0 ? 'no valid points' : null }
+    return {
+      points,
+      topics,
+      error: points.length === 0 && topics.length === 0 ? 'no valid entries' : null,
+    }
   } catch (error) {
-    return { points: [], error: error instanceof Error ? error.message : 'invalid JSON' }
+    return { points: [], topics: [], error: error instanceof Error ? error.message : 'invalid JSON' }
   }
 }
 
 export function ImportDialog({
   existing,
+  existingTopics,
   onClose,
   onConfirm,
 }: {
   existing: Point[]
+  existingTopics: StoredTopic[]
   onClose: () => void
-  onConfirm: (points: Point[]) => Promise<void> | void
+  onConfirm: (points: Point[], topics: StoredTopic[]) => Promise<void> | void
 }): JSX.Element {
   const t = useT()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<{ created: number; merged: number; points: Point[] } | null>(
-    null,
-  )
+  const [preview, setPreview] = useState<{
+    created: number
+    merged: number
+    points: Point[]
+    topics: StoredTopic[]
+    newTopics: number
+  } | null>(null)
 
   return (
     <div className="modal" role="dialog" aria-modal="true">
@@ -84,6 +142,7 @@ export function ImportDialog({
         <footer className="modal__foot">
           {preview && (
             <span className="modal__summary">
+              {t('plugin.learn.previewTopics', { n: preview.newTopics })} ·{' '}
               {t('plugin.learn.previewSummary', {
                 created: preview.created,
                 merged: preview.merged,
@@ -104,7 +163,14 @@ export function ImportDialog({
               }
               setError(null)
               const merged = mergeByName(existing, parsed.points)
-              setPreview({ created: merged.created, merged: merged.merged, points: merged.points })
+              const known = new Set(existingTopics.map((topic) => topic.key))
+              setPreview({
+                created: merged.created,
+                merged: merged.merged,
+                points: merged.points,
+                topics: parsed.topics,
+                newTopics: parsed.topics.filter((topic) => !known.has(topic.key)).length,
+              })
             }}
           >
             {t('plugin.learn.preview')}
@@ -115,7 +181,7 @@ export function ImportDialog({
             disabled={!preview}
             onClick={() => {
               if (!preview) return
-              void Promise.resolve(onConfirm(preview.points)).then(onClose)
+              void Promise.resolve(onConfirm(preview.points, preview.topics)).then(onClose)
             }}
           >
             {t('plugin.learn.applyShort')}

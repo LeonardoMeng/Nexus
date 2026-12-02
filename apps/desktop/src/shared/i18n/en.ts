@@ -100,6 +100,7 @@ export const en = {
   'plugin.learn.importPlaceholder': 'Paste the JSON produced by the prompt…',
   'plugin.learn.preview': 'Preview',
   'plugin.learn.previewSummary': '{created} new · {merged} merged',
+  'plugin.learn.previewTopics': '{n} new topic(s)',
   'plugin.learn.applyShort': 'Import',
   'plugin.learn.importButton': 'Import',
   'plugin.learn.filter': 'Filter',

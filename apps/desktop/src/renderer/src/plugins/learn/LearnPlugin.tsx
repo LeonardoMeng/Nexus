@@ -10,7 +10,7 @@ import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, topics, reload, scan } = useLearn(api)
+  const { store, points, topics, storedTopics, reload, scan } = useLearn(api)
   const [importOpen, setImportOpen] = useState(false)
   const [topicDiff, setTopicDiff] = useState<TopicDiff | null>(null)
   const [topicBusy, setTopicBusy] = useState(false)
@@ -24,9 +24,11 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         {importOpen && (
           <ImportDialog
             existing={points}
+            existingTopics={storedTopics}
             onClose={() => setImportOpen(false)}
-            onConfirm={async (next) => {
-              await store.upsert(next)
+            onConfirm={async (nextPoints, nextTopics) => {
+              if (nextTopics.length > 0) await store.upsertTopics(nextTopics)
+              if (nextPoints.length > 0) await store.upsert(nextPoints)
               await reload()
             }}
           />

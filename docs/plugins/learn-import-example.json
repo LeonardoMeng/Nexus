@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "root": "Artificial Intelligence",
+  "topics": [
+    {
+      "title": "Basics",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Python for AI",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Data Preprocessing",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Problem Solving",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Search Algorithms",
+      "parent": "Artificial Intelligence/Problem Solving"
+    },
+    {
+      "title": "Local Search Algorithms",
+      "parent": "Artificial Intelligence/Problem Solving"
+    },
+    {
+      "title": "Adversarial Search",
+      "parent": "Artificial Intelligence/Problem Solving"
+    },
+    {
+      "title": "Constraint Satisfaction Problems",
+      "parent": "Artificial Intelligence/Problem Solving"
+    },
+    {
+      "title": "Knowledge, Reasoning & Planning",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Reasoning & Planning",
+      "parent": "Artificial Intelligence/Knowledge, Reasoning & Planning"
+    },
+    {
+      "title": "Uncertain Knowledge & Reasoning",
+      "parent": "Artificial Intelligence/Knowledge, Reasoning & Planning"
+    },
+    {
+      "title": "Machine Learning",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Supervised Learning",
+      "parent": "Artificial Intelligence/Machine Learning"
+    },
+    {
+      "title": "Semi-supervised learning",
+      "parent": "Artificial Intelligence/Machine Learning"
+    },
+    {
+      "title": "Unsupervised Learning",
+      "parent": "Artificial Intelligence/Machine Learning"
+    },
+    {
+      "title": "Reinforcement Learning",
+      "parent": "Artificial Intelligence/Machine Learning"
+    },
+    {
+      "title": "Deep Learning",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Transformers",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Generative AI",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "AI Agent",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Applications",
+      "parent": "Artificial Intelligence"
+    },
+    {
+      "title": "Natural Language Processing (NLP)",
+      "parent": "Artificial Intelligence/Applications"
+    },
+    {
+      "title": "Computer Vision",
+      "parent": "Artificial Intelligence/Applications"
+    }
+  ],
+  "points": [
+    {
+      "name": "Search Algorithm",
+      "aliases": [
+        "搜索算法"
+      ],
+      "statement": "Explores a state space to find a path from an initial state to a goal state",
+      "topics": [
+        "Artificial Intelligence/Problem Solving/Search Algorithms"
+      ]
+    },
+    {
+      "name": "Supervised Learning",
+      "aliases": [
+        "监督学习"
+      ],
+      "statement": "Learns a mapping from labelled input-output pairs",
+      "topics": [
+        "Artificial Intelligence/Machine Learning/Supervised Learning"
+      ]
+    },
+    {
+      "name": "Self-Attention",
+      "aliases": [
+        "自注意力"
+      ],
+      "statement": "Computes attention weights inside one sequence using Q, K and V",
+      "topics": [
+        "Artificial Intelligence/Transformers"
+      ]
+    }
+  ]
+}

@@ -1182,18 +1182,27 @@ try {
   await page.locator('.modal__body').fill(
     JSON.stringify({
       version: 1,
+      root: 'AI',
+      topics: [
+        { title: 'Basics', parent: 'AI' },
+        { title: 'Machine Learning', parent: 'AI' },
+      ],
       points: [
-        { name: 'Self-Attention', aliases: ['自注意力'], statement: '用 QKV 计算相关性' },
+        {
+          name: 'Self-Attention',
+          aliases: ['自注意力'],
+          statement: '用 QKV 计算相关性',
+          topics: ['AI/Basics'],
+        },
         { name: 'Softmax', statement: '把分数变成概率分布' },
       ],
     }),
   )
   await page.locator('.plugin-button', { hasText: 'Preview' }).click()
   await page.waitForTimeout(300)
-  check(
-    '预览显示新增数量',
-    ((await page.locator('.modal__summary').textContent()) ?? '').includes('2 new'),
-  )
+  const summary = (await page.locator('.modal__summary').textContent()) ?? ''
+  check('预览显示主题数量', summary.includes('3 new topic'), summary)
+  check('预览显示知识点数量', summary.includes('2 new'), summary)
   await page.locator('.modal__foot .plugin-button--primary').click()
   await page.waitForTimeout(800)
   check('导入后表格列出两条', (await page.locator('.ptable__table tbody tr').count()) === 2)
@@ -1226,6 +1235,15 @@ try {
   check(
     '数据在插件自己的目录里',
     (await readdir(path.join(root, '.cache', 'plugin-root'))).includes('learn'),
+  )
+  const learnTopics = JSON.parse(
+    await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'topics.json'), 'utf8'),
+  )
+  check(
+    '导入的主题也入库',
+    learnTopics.topics.length >= 3 &&
+      learnTopics.topics.some((topic) => topic.path.at(-1) === 'Basics'),
+    `${learnTopics.topics.length} topics`,
   )
 
   await page.locator('.quicknav__item').first().click()

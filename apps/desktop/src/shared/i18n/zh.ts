@@ -83,6 +83,7 @@ export const zh = {
   'plugin.learn.importPlaceholder': '把提示词生成的 JSON 粘贴到这里…',
   'plugin.learn.preview': '预览',
   'plugin.learn.previewSummary': '新增 {created} · 合并 {merged}',
+  'plugin.learn.previewTopics': '{n} 个新主题',
   'plugin.learn.applyShort': '导入',
   'plugin.learn.importButton': '导入',
   'plugin.learn.filter': '筛选',
