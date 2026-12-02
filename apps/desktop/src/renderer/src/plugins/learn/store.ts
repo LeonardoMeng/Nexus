@@ -37,6 +37,9 @@ export interface PointStore {
   /** Append one review. Must never rewrite history. */
   log(entry: ReviewLog): Promise<void>
 
+  /** Every review entry, oldest first (dashboard aggregates them). */
+  allLogs(): Promise<ReviewLog[]>
+
   /** Most recent reviews for a point, newest first. */
   history(pointId: string, limit?: number): Promise<ReviewLog[]>
 

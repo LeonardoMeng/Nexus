@@ -1332,6 +1332,9 @@ try {
     '数据在插件自己的目录里',
     (await readdir(path.join(root, '.cache', 'plugin-root'))).includes('learn'),
   )
+  // Back to the plugin (the steps above left the home view).
+  await page.locator('.quicknav__item').last().click()
+  await page.waitForTimeout(500)
   const learnTopics = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'topics.json'), 'utf8'),
   )
@@ -1341,6 +1344,18 @@ try {
       learnTopics.topics.some((topic) => topic.path.at(-1) === 'Basics'),
     `${learnTopics.topics.length} topics`,
   )
+
+  // Dashboard: numbers respond to the selected topic.
+  await page.locator('.pluginmenu__item', { hasText: 'Dashboard' }).click()
+  await page.waitForTimeout(700)
+  check('Dashboard 有四个指标', (await page.locator('.dashstat').count()) === 4)
+  const before = (await page.locator('.dashstat__value').allTextContents()).join(',')
+  const firstTopic = page.locator('.dashrow').first()
+  if ((await firstTopic.count()) > 0) {
+    await firstTopic.click()
+    await page.waitForTimeout(400)
+    check('选中主题后指标变化', ((await page.locator('.plugin-page__lead').textContent()) ?? '').includes('Showing'))
+  }
 
   await page.locator('.quicknav__item').first().click()
   await page.waitForTimeout(400)

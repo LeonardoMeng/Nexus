@@ -1,4 +1,4 @@
-import { priority } from './scoring.ts'
+import { isDue, priority } from './scoring.ts'
 import type { Point, Question } from './types.ts'
 
 /** The default question for a point: explain it. */
@@ -44,6 +44,8 @@ export interface QueueOptions {
   scope: string | null
   limit: number
   now?: number
+  /** Only questions whose point is due (default). Set false to practise ahead. */
+  onlyDue?: boolean
 }
 
 /**
@@ -53,13 +55,14 @@ export interface QueueOptions {
 export function pickQuestionQueue(
   questions: Question[],
   points: Point[],
-  { scope, limit, now = Date.now() }: QueueOptions,
+  { scope, limit, now = Date.now(), onlyDue = true }: QueueOptions,
 ): Question[] {
   const byId = new Map(points.map((point) => [point.id, point]))
   const candidates = questions.flatMap((question) => {
     const point = question.pointId ? byId.get(question.pointId) : undefined
     if (!point) return []
     if (scope && !point.topics.some((id) => id === scope || id.startsWith(`${scope}/`))) return []
+    if (onlyDue && !isDue(point, now)) return []
     return [{ question, point }]
   })
 

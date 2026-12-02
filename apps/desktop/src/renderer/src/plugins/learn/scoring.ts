@@ -83,6 +83,16 @@ export function pickNext<T extends PointStats>(
   return ranked[0]
 }
 
+/**
+ * Whether a point is due. Never-reviewed points count as due; otherwise the
+ * date set after the last answer decides.
+ */
+export function isDue(point: PointStats & { dueAt: string | null }, now: number): boolean {
+  if (point.reviews === 0 || !point.dueAt) return true
+  const at = Date.parse(point.dueAt)
+  return Number.isNaN(at) ? true : at <= now
+}
+
 /** Mastery after one answer scored 0–5. */
 export function updateMastery(mastery: number, score: number): number {
   const normalised = Math.min(Math.max(score, 0), 5) / 5

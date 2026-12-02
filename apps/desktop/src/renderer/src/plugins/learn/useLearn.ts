@@ -4,7 +4,7 @@ import { createPointStore, type PointStore } from './store.ts'
 import { JsonPointStore } from './jsonStore.ts'
 import { buildTopics, type Topic } from './topics.ts'
 import { ensureQuestions } from './questions.ts'
-import type { LearnSettings, Point, Question, StoredTopic } from './types.ts'
+import type { LearnSettings, Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
 /** Adapts the host data port to the store's `DataPort` contract. */
 function portFrom(api: PluginHostApi) {
@@ -19,6 +19,7 @@ export interface LearnState {
   store: PointStore
   points: Point[]
   questions: Question[]
+  logs: ReviewLog[]
   topics: Topic[]
   storedTopics: StoredTopic[]
   settings: LearnSettings | null
@@ -40,6 +41,7 @@ export function useLearn(api: PluginHostApi): LearnState {
 
   const [points, setPoints] = useState<Point[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
+  const [logs, setLogs] = useState<ReviewLog[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [storedTopics, setStoredTopics] = useState<StoredTopic[]>([])
   const [settings, setSettings] = useState<LearnSettings | null>(null)
@@ -52,6 +54,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     setSettings(nextSettings)
 
     // Every point gets its default question the first time it is seen.
+    setLogs(await store.allLogs())
     const existing = await store.allQuestions()
     const missing = ensureQuestions(nextPoints, existing)
     if (missing.length > 0) await store.upsertQuestions(missing)
@@ -92,7 +95,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
 
-  return { store, points, questions, topics, storedTopics, settings, loading, reload, scan }
+  return { store, points, questions, logs, topics, storedTopics, settings, loading, reload, scan }
 }
 
 function flatten(nodes: import('@nl/core').PageNode[]): import('@nl/core').PageNode[] {

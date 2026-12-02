@@ -9,11 +9,12 @@ import { TopicsPanel } from './TopicsPanel'
 import { PointDialog, TopicDialog } from './Dialogs'
 import { ReviewPanel } from './ReviewPanel'
 import { QuestionsPanel } from './QuestionsPanel'
+import { DashboardPanel } from './DashboardPanel'
 import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, questions, topics, storedTopics, settings, reload } = useLearn(api)
+  const { store, points, questions, logs, topics, storedTopics, settings, reload } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
   const [pointDialog, setPointDialog] = useState(false)
@@ -62,32 +63,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   }
 
   if (screen === 'dashboard') {
-    const mastered = points.filter((point) => point.mastery >= 0.7).length
-    const started = points.filter((point) => point.reviews > 0).length
-    return (
-      <div className="plugin-page">
-        <h1>{t('plugin.learn.dashboard')}</h1>
-        <p className="plugin-page__lead">{t('plugin.learn.dashboardLead')}</p>
-        <dl className="plugin-facts">
-          <div>
-            <dt>{t('plugin.learn.pointsCount')}</dt>
-            <dd>{points.length}</dd>
-          </div>
-          <div>
-            <dt>{t('plugin.learn.started')}</dt>
-            <dd>{started}</dd>
-          </div>
-          <div>
-            <dt>{t('plugin.learn.mastered')}</dt>
-            <dd>{mastered}</dd>
-          </div>
-          <div>
-            <dt>{t('plugin.learn.topics')}</dt>
-            <dd>{topics.length}</dd>
-          </div>
-        </dl>
-      </div>
-    )
+    return <DashboardPanel points={points} topics={storedTopics} logs={logs} />
   }
 
   if (screen === 'topics') {

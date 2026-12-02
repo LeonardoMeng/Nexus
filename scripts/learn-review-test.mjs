@@ -84,6 +84,22 @@ chk('答错进错题本', inMistakeBook({ ...created[1], wrongCount: 1 }) === tr
 chk('手动标记进错题本', inMistakeBook({ ...created[1], bookmarked: true }) === true)
 chk('没答错也没标记不进', inMistakeBook(created[1]) === false)
 
+// ---- due filtering -------------------------------------------------------
+const dueNow = new Date(now).toISOString()
+const later = new Date(now + 3 * 86400000).toISOString()
+const duePoints = [
+  point('n1', { mastery: 0.2, reviews: 1, dueAt: later }),
+  point('n2', { mastery: 0.2, reviews: 1, dueAt: dueNow }),
+  point('n3', { mastery: 0, reviews: 0, dueAt: null }),
+]
+const dueQs = ensureQuestions(duePoints, [])
+const dueQueue = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now })
+chk('未到期的题不入队', !dueQueue.some((q) => q.pointId === 'n1'), dueQueue.map((q) => q.pointId).join(','))
+chk('到期的题入队', dueQueue.some((q) => q.pointId === 'n2'))
+chk('新题视为到期', dueQueue.some((q) => q.pointId === 'n3'))
+const ahead = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now, onlyDue: false })
+chk('可提前练习全部', ahead.length === 3, String(ahead.length))
+
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')
 process.exit(checks.every(([, ok]) => ok) ? 0 : 1)

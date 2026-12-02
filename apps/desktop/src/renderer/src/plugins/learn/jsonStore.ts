@@ -211,6 +211,10 @@ export class JsonPointStore implements PointStore {
     })
   }
 
+  allLogs(): Promise<ReviewLog[]> {
+    return this.run(async () => [...(await this.loadReviews())])
+  }
+
   history(pointId: string, limit = 20): Promise<ReviewLog[]> {
     return this.run(async () => {
       const list = await this.loadReviews()
