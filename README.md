@@ -1,482 +1,510 @@
 # Nexus
 
-一个**文件系统优先**的笔记工作区：笔记就是磁盘上的 `.md` 文件，界面可换主题，无云端、无协作。
+**Your notes are files on disk. Nothing else owns them.**
 
-> 形态参考 Notion，实现与数据格式完全独立：Markdown + YAML frontmatter，随时可以拿 git 管起来。
+A filesystem-first workspace for writing and learning: every page is a plain `.md` file with YAML
+frontmatter, every folder is a folder, and the whole workspace can be versioned by git the moment
+you want it to be.
 
-当前进度：**M0–M3 + M5 完成**——界面骨架与主题系统、真实文件系统上的工作区、TipTap 块编辑器、持久化安全网，以及侧栏目录、标题跟随文件名、块拖拽。M4（主题面板）与 M6（打包）推迟到 V2。
+> Notion-shaped on the surface, completely independent underneath. If this app disappears tomorrow,
+> your notes still open in any editor.
+
+![Nexus](docs/visual-regression/actual.png)
 
 ---
 
-## 快速开始
+## What makes it different
 
-**日常使用**：终端里任意位置执行
+| | |
+|---|---|
+| **The file is the product** | No database, no cloud, no proprietary block format. Markdown + frontmatter, readable by anything, diffable by git. |
+| **Built for retention, not just storage** | The built-in Learn plugin turns notes into spaced-repetition practice — because a note you never recall is a note you never learned. |
+| **Local first, git when you want** | A built-in repository panel: commit, pull, push, or initialise a repo from the sidebar. Nothing is committed automatically. |
+| **Themes are data** | Every colour and size is a CSS variable. A lint step fails the build if a component hardcodes one. |
+| **Plugins are isolated** | A plugin gets a narrow host API and its own storage directory; it cannot touch your notes behind your back. |
+
+---
+
+## Quick start
+
+Day to day, run this anywhere:
 
 ```bash
 nexus
 ```
 
-命令叫 **`nexus`**。
-`~/.zshrc` 里注册了同名函数，指向 `bin/nexus` 脚本；首次运行会自动构建，源码改动后再次启动会自动重新构建。
-当前已打开的终端需要 `source ~/.zshrc` 或新开一个标签页。
+The command is `nexus` — a shell function in `~/.zshrc` pointing at `bin/nexus`. It rebuilds on
+launch when the source changed. Open a new terminal (or `source ~/.zshrc`) the first time.
 
-开发时：
-
-```bash
-npm install          # 安装依赖
-npm run setup        # 首次需要：下载 Electron 二进制（约 100MB）
-npm run dev          # 开发模式（HMR）
-```
-
-生产构建与预览：
+For development:
 
 ```bash
-npm run build        # 产出 apps/desktop/out
-npm start            # 以生产包启动
+npm install          # dependencies
+npm run setup        # once: download the Electron binary (~100MB)
+npm run dev          # dev mode with HMR
 ```
 
-> **受限环境（容器 / CI）**：Chromium 自带的 sandbox 无法初始化时，加 `NL_NO_SANDBOX=1`。
-> 正常桌面使用不要加，否则会关闭进程沙箱。
+Production build and preview:
+
+```bash
+npm run build        # outputs apps/desktop/out
+npm start            # run the production bundle
+```
+
+> **Containers / CI**: if Chromium's sandbox cannot start, set `NL_NO_SANDBOX=1`.
+> Never set it for normal desktop use — it disables the process sandbox.
 
 ---
 
-## 脚本
+## Scripts
 
-| 命令 | 作用 |
+| Command | What it does |
 |---|---|
-| `npm run dev` | 开发模式，渲染进程热更新 |
-| `npm run build` | 构建 main / preload / renderer |
-| `npm run typecheck` | 全量 TS 类型检查 |
-| `npm run lint:tokens` | 检查组件里有没有写死颜色/字号（主题纪律） |
-| `npm run capture` | 以 1470×1164 截取当前界面到 `docs/visual-regression/actual.png` |
-| `npm run visual` | build → capture → 与参考图做像素比对 |
-| `npm run e2e` | 真机端到端：新建/重命名/搜索/拖拽/删除，直连文件系统断言 |
-| `npm run seed` | 重新生成 `fixtures/notes`（视觉回归用的固定笔记库） |
+| `npm run dev` | Development mode with renderer HMR |
+| `npm run build` | Build main / preload / renderer |
+| `npm run typecheck` | Full TypeScript check |
+| `npm run lint:tokens` | Fails on hardcoded colours or font sizes (theme discipline) |
+| `npm run e2e` | Real-app end-to-end suite against the filesystem |
+| `npm run test:learn` | Unit checks for the Learn plugin (scheduling, storage, topics, grading) |
+| `npm run capture` | Screenshot the UI at 1470×1164 into `docs/visual-regression/actual.png` |
+| `npm run visual` | build → capture → pixel-diff against the reference |
+| `npm run seed` | Regenerate `fixtures/notes` (the fixed library used for visual regression) |
 
 ---
 
-## 目录结构
+## Project layout
 
 ```
 apps/desktop/
-  src/main/          Electron 主进程：窗口、菜单、后续的 fs / git
-  src/preload/       contextBridge 暴露给渲染进程的 API
-  src/renderer/      React 界面（零 Node 依赖，可单独在浏览器跑）
-packages/theme/      设计 token：类型、预设、JSON → CSS 变量
-fixtures/            测试用笔记（视觉回归的固定输入）
-scripts/             截图、像素比对、主题纪律检查
-docs/PLAN.md         技术方案与里程碑
-docs/ref/            参考截图
+  src/main/          Electron main: window, menu, filesystem, git
+  src/preload/       contextBridge API exposed to the renderer
+  src/renderer/      React UI (zero Node dependencies, runs in a browser)
+packages/theme/      Design tokens: types, presets, JSON → CSS variables
+fixtures/            Notes used by tests (fixed input for visual regression)
+scripts/             Screenshots, pixel diffing, theme lint
+docs/PLAN.md         Technical plan and milestones
+docs/ref/            Reference screenshots
 ```
 
-**为什么要分层**：渲染进程只依赖 `window.api`。将来换 Tauri 或做 Web 版，只需要重写 adapters，界面代码一行不动。
+**Why the layering matters**: the renderer only depends on `window.api`. Swapping Electron for
+Tauri, or shipping a web build, means rewriting the adapters — not the UI.
 
 ---
 
-## 数据模型：文件系统就是数据库
+## Data model: the filesystem is the database
 
-打开任意文件夹就是打开一个工作区（默认 `~/WorkSpace/Notes`）：
+Opening any folder opens a workspace (default `~/WorkSpace/Notes`):
 
 ```
-工作区/
-├─ Git.md                          # 一个 .md = 一个页面
-├─ Artificial Intelligence/        # 目录 = 有子页面的页面
-│  ├─ _index.md                    # 目录自身的标题/图标/排序
+workspace/
+├─ Git.md                          # one .md = one page
+├─ Artificial Intelligence/        # a folder = a page with children
+│  ├─ _index.md                    # the folder's own title/icon/order
 │  └─ What is AI (AI).md
-└─ .notion-lite/trash/             # 系统回收站不可用时的兜底
+└─ .notion-lite/trash/             # fallback when the OS trash is unavailable
 ```
 
-页面文件：
+A page file:
 
 ```markdown
 ---
 title: What is Artificial Intelligence (AI)
 icon: 🧠
-order: 3          # 同级排序，浮点值，插队只改一个文件
+order: 3          # sibling order, float — inserting only rewrites one file
 created: 2026-11-30T02:00:00+11:00
 updated: 2026-11-30T02:00:00+11:00
 ---
 
-正文…
+Body…
 ```
 
-- **标题以 frontmatter 为准**，文件名只在创建时由标题生成，之后改标题不动文件名（避免 git 里出现改名噪音）。
-- **排序只改 `order`**：拖拽到两个页面之间时取两者中值，永远只写一个文件。
-- 扫描时跳过 `.` 开头的目录、`node_modules`、`out`，所以仓库里放代码也不会被误读成笔记。
-- 写入走 `临时文件 → rename` 的原子写；删除优先走系统回收站。
+- **Frontmatter is the title.** The filename is generated once at creation and never follows later
+  title edits — that keeps renames out of your git history.
+- **Ordering writes one field.** Dropping a page between two others takes the midpoint of their
+  `order` values, so a reorder touches a single file.
+- Scanning skips dot-directories, `node_modules` and `out`, so code can live in the same repo.
+- Writes are atomic (`temp file → rename`); deletion prefers the OS trash.
 
 ---
 
-## 编辑器（M2）
+## The editor
 
-正文是 TipTap（ProseMirror）实例，不再是一次性渲染的 HTML。
+The body is a live TipTap (ProseMirror) instance, not rendered HTML.
 
-| 能力 | 说明 |
+| Area | Capability |
 |---|---|
-| 块 | 段落、H1–H3、无序/有序/待办列表、引用、Callout、代码块、分割线、图片、表格 |
-| 块操作 | 悬停左侧出现六点手柄，拖动整块重排（ProseMirror 原生拖拽） |
-| 行内 | 加粗、斜体、下划线、删除线、行内代码、链接、高亮 `==文字==` |
-| 斜杠菜单 | 空段落输入 `/`，输入文字过滤，↑↓ 选择，回车插入；其中 **Page** 会当场建一个子页面并插入可点击的链接 |
-| 浮动工具条 | 选中文字后浮出，`B I U S </> 🔗` |
-| Markdown 快捷键 | `# ` `- ` `1. ` `> ` ``` ``` `` 自动转块 |
-| 标题 | 直接点大标题改，失焦写回 frontmatter |
-| 保存 | 停止输入 600ms 落盘；切页/失焦立即 flush |
+| Blocks | Paragraph, H1–H3, bullet/ordered/task lists, quote, callout, code block, divider, image, table |
+| Block actions | Six-dot handle on hover; drag to reorder (native ProseMirror drag) |
+| Inline | Bold, italic, underline, strike, inline code, link, `==highlight==` |
+| Slash menu | Type `/` in an empty paragraph, filter by typing, ↑↓ to pick, Enter to insert. **Page** creates a sub-page and inserts a clickable link |
+| Floating toolbar | Appears on selection: `B I U S </> 🔗` |
+| Markdown shortcuts | `# `, `- `, `1. `, `> `, ```` ``` ```` convert as you type |
+| Title | Click the big title to edit; written back to frontmatter on blur |
+| Saving | 600ms after you stop typing; flushed immediately on page change or blur |
 
-**Markdown 是我们自己遍历 ProseMirror 树生成的**（`editor/markdown.ts`），不经过 HTML→turndown，
-所以粗体、有序列表起始序号、引用这些不会被转换器吃掉。读入方向用 `marked` 解析成 HTML 再交给
-编辑器（列表任务项会先做一次 DOM 归一化）。
+**Markdown is generated by walking the ProseMirror tree** (`editor/markdown.ts`) instead of going
+through HTML→turndown, so bold, ordered-list start numbers and quotes survive the round trip. The
+read direction parses Markdown with `marked` into HTML and hands it to the editor (task-list items
+get a small DOM normalisation first).
 
-带 round-trip 断言：e2e 会编辑《What is AI》这一页再读回磁盘，逐项验证标题层级、
-列表、粗体、引用、链接都还在。
+Round-trip is asserted: the e2e suite edits *What is AI* and reads the file back, checking heading
+levels, lists, bold, quotes and links.
 
 ---
 
-## 标签页
+## Tabs
 
-操作方式对齐浏览器/Notion：
+Browser-like, as Notion does it:
 
-| 行为 | 结果 |
+| Action | Result |
 |---|---|
-| 点侧栏页面 | 在**当前标签**里导航（不会越开越多） |
-| `⌘T` 或标签栏 `+` | 新建页面并在**新标签**打开 |
-| `⌘W` | 关闭当前标签 |
-| 点标签 | 切到那个页面 |
-| 标签上的 × / `⌘W` | 关闭；关闭当前标签时自动切到相邻标签 |
-| 全部关掉 | 回到空状态，从侧栏再打开会重新建标签 |
+| Click a page in the sidebar | Navigates in the **current tab** (tabs don't pile up) |
+| `⌘T` or the `+` in the tab strip | Creates a page and opens it in a **new tab** |
+| `⌘W` | Closes the current tab |
+| Click a tab | Switches to that page |
+| Closing the active tab | Moves to the neighbouring tab |
+| Closing everything | Empty state; opening from the sidebar creates a tab again |
 
-标签是**浏览器式**的：撑满顶栏高度、无圆角，选中态是白底并直接和下面的页面连成一片（选中标签下方**没有**分隔线），
-未选中的标签留在顶栏底色上、文字变灰，分隔线保留。
-
-标签靠 `relPath` 关联页面，标题和图标的唯一来源仍是页面树（`findPage`），所以重命名 / 外部改名 / 删除都会自动反映到标签上。
-打开的标签会写进 localStorage，下次启动恢复（已经消失的页面会被自动剔除）。
+Tabs are attached to pages by `relPath`, and the page tree remains the single source of truth for
+titles and icons (`findPage`), so renames, external edits and deletions are reflected automatically.
+Open tabs persist in localStorage and are restored on launch (missing pages are dropped).
 
 ---
 
-## 导航
+## Navigation and the sidebar tree
 
-侧栏顶部三个入口：`Home` / `Chat` / `日历`。
+Three entries at the top of the sidebar: `Home` / `Chat` / `Calendar`.
 
-- 只有**当前选中**的入口展开成「图标 + 名字」的胶囊，其余只显示图标
-- 分区切换有淡入位移过渡；侧栏收起/展开是宽度动画（内部固定宽度，文字不会边收边挤）
-- Home 下面是页面树；Chat 下面是 `New chat` 和 `Agents → New agent`（占位，聊天与 agent 在后续版本接）
-- 日历同样是占位
-
-## 侧栏里的层级
-
-页面树里除了子页面，还会把**当前页的 H1–H3 标题**插在它下面：
-
-- 子页面：文档图标 + 正常文字颜色
-- 标题：`H1/H2/H3` 图标 + 灰色文字，**按级别递进缩进**（每级 7px，即子页面步长的一半）
-- **子页面写成标题**：`/page` 插入的是 `## 📄 [标题](路径)`——它在正文里就是一个标题（**和同级标题同字号同颜色**，只多一条下划线），
-  层级天然由 `##` 决定；侧栏里同样按这个 H 级别缩进，并显示"页面 + H2"融合图标
-- 挂在标题下的普通链接（旧笔记）仍然能识别，按所挂标题的级别缩进
-- **按级别显示**：`⋯ → 外观与布局 → 大纲级别` 里逐级开关（H1/H2/H3），关掉的级别里挂的子页面会自动上浮到最近的可见标题下，不会消失
-- 点标题跳到正文对应位置
-- **展开的页面**都显示自己的标题（不只是当前页），所以点开子页面时父级目录不会消失；
-  非当前页的标题从磁盘解析（`extractHeadings`），当前页用编辑器里的实时结构。
-- **子页面挂在它所在的标题下面**：`/page` 插在哪个标题之后，侧栏里它就缩进到那个标题下一级；
-  没有在正文里挂链接的子页面，仍然平铺在页面下。
-- **内部链接**：`/page` 插入的链接可以直接点，跳到对应页面；目标路径含空格时会写成 `(<path>)` 形式（CommonMark 要求，否则不会被渲染成链接）。
-- **重命名页面会重写指向它的链接**（`renamePage` → `rewriteLinks`），否则子页面的锚点会失效、层级塌回平铺。
-  自动生成的链接文字（`📄 旧标题`）也会跟着改，自定义文字不动。
-
-这样"这篇文档里有什么"和"这页下面还有哪些页"能一眼分开，不用开右侧目录。
-
-## 侧栏目录（TOC）
-
-页面里所有 H1–H3 会汇总成一列**纯文字**，贴在正文左侧，和页面同色无边框——不是卡片，也不做分割线：
-
-- 不下划线、无背景，长标题自动换行；
-- 当前阅读到的小节标蓝，随滚动实时更新（阈值取视口上 30%）；
-- 点击条目滚动到对应标题，H1 → H2 → H3 按 0 / 16 / 32px 逐级缩进；
-- 它是**浮层**：打开/关闭都不会把正文挤来挤去，笔记列始终居中；
-- 标题层级在侧栏树里也能看到（见上一节），所以默认收起；
-- **默认关闭**；开关在页头右上角 `⋯ → 外观与布局` 里（**向左弹出的二级面板**，菜单本身不跳转），状态记在 localStorage；
-- 目录来自编辑器文档树（`state.doc`），不是正则扫 Markdown，所以和正文永远一致。
-
-参考截图里没有这一栏，所以 `npm run capture` 会用 `NL_TOC_CLOSED=1` 把它收起来再比对
-（报告里的分数是"收起状态"，和参考图可比）；默认运行是展开的。
-
-## 子页面
-
-任何页面都可以有子页面：行悬停时点 `+`，或在页面里按 `⌘⇧N`。
-
-结构上有一个绕不开的规则——**只有目录能装子页面**，所以第一次给普通页建子页时，
-`X.md` 会被就地转换成文件夹页 `X/_index.md`，子页面落在 `X/` 里。侧栏按缩进和展开箭头呈层级。
-
-> 代价：转换成文件夹后，外部指向 `X.md` 的相对链接会失效。这是"目录即层级"这个格式选择的必然结果，
-> 换来的是一页一文件、无索引文件、diff 友好。
+- Only the **selected** entry expands to "icon + name"; the rest stay icon-only
+- The page tree lives under Home; under Chat are placeholders for chats and agents
+- Below its children, a page also lists **its own H1–H3 headings**
+  - sub-pages: document icon, normal text colour
+  - headings: `H1/H2/H3` icon, muted colour, indented by level (7px per level — half the sub-page step)
+  - **a sub-page written as a heading**: `/page` inserts `## 📄 [Title](path)`. It reads as a heading
+    in the body (same size and colour as its siblings, plus an underline), and the level comes from
+    the `##`. The sidebar indents it the same way and shows a fused "page + H2" icon
+  - levels can be toggled individually under `⋯ → Appearance & layout → Outline levels`; a sub-page
+    whose level is hidden floats up to the nearest visible heading instead of disappearing
+- Expanded pages show their headings too — not only the active page — so opening a child does not
+  collapse the parent's outline. Non-active pages are parsed from disk; the active page uses the
+  live editor structure
+- **Internal links**: links inserted by `/page` are clickable. Paths containing spaces are written
+  as `(<path>)` because CommonMark requires it
+- **Renaming a page rewrites every link to it** (`renamePage` → `rewriteLinks`); auto-generated link
+  text (`📄 Old title`) follows, custom link text is left alone
+- A sub-page link is an **atomic node**: you cannot half-edit it into a broken link. Single click
+  opens the page, double click renames it in place, and the rename moves the file and rewrites every
+  reference in one step
 
 ---
 
-## 图片
+## Outline column (TOC)
 
-在编辑器里 **⌘V 粘贴**（或直接把图片拖进来），图片会：
+Every H1–H3 in the page is collected into a plain-text column docked to the left of the body:
 
-1. 按内容 sha1 命名，写进工作区顶层 `images/` 目录（同一张图粘贴两次只存一份）；
-2. 正文里插入 `![](images/2f09df….png)` —— **相对路径**，换机器、进 git 都不失效；
-3. 显示时通过自定义协议 `nlfile://` 读本地文件，所以开发模式（http）和生产模式（file）都能正常渲染，
-   而文件里存的仍然是相对路径。
-
-**远程图片自动本地化**：从浏览器复制的富文本里带 `<img src="https://...">` 时，编辑器会在后台把图片
-下载进 `images/`（上限 25MB、20 秒超时、只接受 `image/*`），然后把节点换成相对路径。下载期间先用原 URL 显示，
-不会白屏。内联的 `data:` 图片同样会被落盘。
-
-> 已知限制：已有页面里历史上写死的远程 `![](https://...)` 只在该页被打开并编辑时才本地化，不会扫描全库。
+- No borders, no background, long titles wrap
+- The section you are reading is highlighted, updated on scroll (30% from the top of the viewport)
+- Clicking an entry scrolls to that heading, indented 0 / 16 / 32px by level
+- It is an **overlay**: toggling it never reflows the note column
+- **Closed by default**; toggle from `⋯ → Appearance & layout` (a second-level panel that slides
+  left, so the menu itself does not jump), remembered in localStorage
+- The outline comes from the editor's document tree, not from regex over Markdown, so it is always
+  in sync
+- **Clicking a sub-page row twice** opens it: the first click scrolls to the heading, the second
+  follows the link
 
 ---
 
-## 持久化与安全网（M3）
+## Sub-pages
 
-没有 git 兜底的时候，"别丢数据"必须由应用自己保证。
+Any page can have children: hover a row and click `+`, or press `⌘⇧N` inside the page.
 
-| 机制 | 行为 |
+One rule is unavoidable — **only a folder can hold children**. The first time you add a sub-page to
+an ordinary page, `X.md` becomes the folder page `X/_index.md` and the child lands in `X/`.
+
+> Cost: relative links from outside to `X.md` break. That is the price of "folder means hierarchy";
+> in exchange you get one file per page, no index files, and clean diffs.
+
+---
+
+## Images
+
+Paste with `⌘V` (or drag an image in) and it is:
+
+1. Named by content sha1 and written to `images/` at the workspace root — pasting twice stores it once;
+2. Inserted as `![](images/2f09df….png)` — a **relative path**, so it survives moving machines and git;
+3. Served through a custom `nlfile://` protocol, so it renders in development (http) and production
+   (file) alike, while the file keeps a relative path.
+
+**Remote images are localised**: when pasted rich text contains `<img src="https://…">`, the editor
+downloads it into `images/` in the background (25MB limit, 20s timeout, `image/*` only) and swaps the
+node for a relative path. The original URL shows meanwhile, so nothing blanks out. Inline `data:`
+images are stored the same way.
+
+> Known limitation: `![](https://…)` already written into old notes is localised when that page is
+> opened and edited — there is no library-wide sweep.
+
+---
+
+## Persistence and safety nets
+
+Without git in the loop, the app has to be the safety net:
+
+| Mechanism | Behaviour |
 |---|---|
-| **原子写** | 写临时文件 → `rename`，断电不会留下半个文件 |
-| **自动保存** | 停手 600ms 落盘；切页、窗口失焦、页面隐藏立刻 flush |
-| **外部改动** | `fs.watch` 递归监听工作区，外部编辑/`git pull`/Finder 改名都会刷新树与正文 |
-| **不误伤自己** | 应用自己的写入用**内容哈希**识别并忽略（不是靠时间窗口——那会吞掉紧跟在保存之后的真实外部修改） |
-| **冲突保护** | 有未保存输入时收到外部改动 → 顶部横幅提示，绝不静默覆盖 |
-| **版本历史** | 每次覆盖前把旧内容快照进 `userData/history`（2 分钟内合并，每页最多 200 份）；`⋯ → 版本历史` 可预览、回滚 |
-| **崩溃草稿** | 每次输入同步写 localStorage；重新打开该页时若草稿与磁盘不同，横幅提示「恢复 / 丢弃」 |
+| **Atomic writes** | Temp file → `rename`; a power cut cannot leave half a file |
+| **Autosave** | 600ms after the last keystroke; immediate flush on page change, window blur or hide |
+| **External changes** | `fs.watch` recursively; edits from vim, `git pull` or Finder refresh the tree and body |
+| **Not fooled by itself** | The app's own writes are recognised by **content hash** — not a time window, which would swallow real edits landing right after a save |
+| **Conflict guard** | An external change while you have unsaved input raises a banner; it never overwrites silently |
+| **Version history** | Each overwrite snapshots the old content into `userData/history` (merged within 2 minutes, max 200 per page); `⋯ → Version history` previews and restores |
+| **Crash draft** | Every keystroke writes a draft to localStorage; reopening a page whose draft differs from disk offers **Restore / Discard** |
 
-历史版本存在 `userData` 而不是笔记目录里，是为了不污染用户的工作区，将来接上 git 也不会把历史提交进去。
-
-e2e 里 `[9]`–`[11]` 三节分别在验证这些：外部改文件后正文自动刷新、改两版后从历史回滚、注入草稿后恢复。
-
----
-
-## 品牌与顶栏
-
-- 侧栏顶部是 Nexus 标识（三节点连线的图标 + 字标），下接搜索框
-- 顶栏左上：`面板开关` 紧贴红绿灯，`新建页面（+）` 贴在侧栏右边缘（侧栏宽度变化时跟随）；
-  全屏时红绿灯消失，`面板开关` 会自动回到最左（`--nb-traffic-inset` 归零、只留 12px）
+History lives in `userData`, not in the notes folder, so it never pollutes the workspace — and once
+git is in place, it will not commit that history either.
 
 ---
 
-## 文字样式预设
+## Text style presets
 
-选中一段文字，按快捷键直接套用一组内联样式（可加粗 + 文字色 + 背景色）：
+Select text and press a shortcut to apply a set of inline styles (weight + text colour + background):
 
-| 快捷键 | 预设 | 效果 |
+| Shortcut | Preset | Result |
 |---|---|---|
-| `⌘⇧1` | 强调 | 红字 `#E03E3E` + 黄底 `#FBF3DB` + 加粗 |
-| `⌘⇧2` | 提示 | 蓝字 `#337EA9` + 蓝底 `#DDEBF1` |
-| `⌘⇧3` | 完成 | 绿字 `#448361` + 绿底 `#DBEDDB` |
-| `⌘⇧4` | 弱化 | 灰字 `#787774` |
+| `⌘⇧1` | Emphasis | red `#E03E3E` on `#FBF3DB`, bold |
+| `⌘⇧2` | Note | blue `#337EA9` on `#DDEBF1` |
+| `⌘⇧3` | Done | green `#448361` on `#DBEDDB` |
+| `⌘⇧4` | Muted | grey `#787774` |
 
-- **再按一次取消**（选区还在时）
-- 选中文字后**停顿约 0.4 秒**才弹出浮动工具条（拖动选区的过程中不打扰），工具条右端有四个色块，点一下即应用
-- 斜杠菜单里也能**插入**一段预置样式（`/mark`、`/note`…），插入后文字已被选中，直接打字即可替换
-- 四个预设都注册成命令，出现在 `⌘,` 快捷键设置里，**可以改键**
-- 落盘是标准内联 HTML：`**<span style="color: #E03E3E; background-color: #FBF3DB">文字</span>**`，
-  换任何 Markdown 工具打开都能看到颜色，不依赖本应用
-- 读取时由自定义 mark 解析回来，往返不丢
+- Pressing the same shortcut again removes it (while the selection is intact)
+- The floating toolbar appears after a ~0.4s pause, so dragging a selection does not get interrupted;
+  its right edge carries four swatches
+- The slash menu can **insert** a preset (`/mark`, `/note`, …) with the text already selected
+- Every preset is a command, so it shows up in `⌘,` and can be rebound
+- Stored as inline HTML: `**<span style="color: #E03E3E; background-color: #FBF3DB">text</span>**` —
+  readable by any Markdown tool, no app required
+- Parsed back by a custom mark, so the round trip is lossless
 
 ---
 
-## 解析（注释）
+## Annotations (解析)
 
-在任意块上按 `⌘⇧M`（或斜杠 `/annotation`）插入一条**解析**——为这一段补充说明。
+Press `⌘⇧M` on any block (or use `/annotation`) to attach an explanation to it.
 
-- 默认**折叠**成一行摘要条：`▸ 解析  正文前 40 字…`，点一下展开；光标进入时也会自动展开
-- 解析是**内容**，存在笔记里：
+- Collapsed to one line by default: `▸ Annotation  first 40 characters…`; expands on click or focus
+- An annotation is **content**, stored in the note:
 
 ```markdown
-这句话的前提是压力测试。<!-- ^a1b2c3 -->
+The premise here is load testing. <!-- ^a1b2c3 -->
 
 <!-- @a1b2c3 -->
-> [!NOTE] 解析
-> 压力测试不是为了找 bug，而是暴露容量边界。
+> [!NOTE] Annotation
+> Load testing is not about finding bugs; it exposes capacity limits.
 ```
 
-- `<!-- ^id -->` 是块 id（按需生成，**UI 不暴露**）；`<!-- @id -->` 指明这条解析锚在哪个块
-- 换 GitHub / Obsidian 打开，退化成普通引用块——**正文可移植，只有锚点会丢**
-- 折叠状态不写进文件，属于视图层，将来主题可以覆盖
-- 复制粘贴带 id 的块时，副本会拿到新 id，同一段选区里的解析跟着指向副本（`editor/pasteIds.ts`）
-- 锚点块被删掉时，解析变成孤儿：面板标红，可一键「挂到上面的块」或删除
+- `<!-- ^id -->` is a block id (generated on demand, never shown in the UI); `<!-- @id -->` says
+  which block the annotation is anchored to
+- Open it in GitHub or Obsidian and it degrades to an ordinary quote — **the text is portable, only
+  the anchor is lost**
+- Collapsed state is view-only, never written to the file
+- Copying a block gives the copy a new id, and annotations in the same selection follow the copy
+- If the anchored block is deleted the annotation becomes orphaned: the panel flags it, and you can
+  re-anchor it to the block above or delete it
 
-设计与取舍见 [docs/adr/0001-annotations.md](docs/adr/0001-annotations.md)。
-
----
-
-## 编辑器小功能
-
-- **右键区块**（或拖拽柄）弹出菜单，可直接删除该块——光标不好定位时省事
-- 只包含一个页面链接的段落会渲染成**标题样式**（26px 加粗 + 下划线），和 `/page` 写入的标题形式一致
-- 公式编辑框有独立的光标颜色，块级公式也能看到输入光标
+Design and trade-offs: [docs/adr/0001-annotations.md](docs/adr/0001-annotations.md).
 
 ---
 
-## 公式
+## Formulas
 
-行内 `$E=mc^2$`、块 `$$…$$`，用 KaTeX 渲染。
+Inline `$E=mc^2$`, block `$$…$$`, rendered with KaTeX.
 
-- 输入 `$…$` 会自动转换（**内容不能含空格**，见下）；带空格的用选中文字点工具条上的 `∑`
-- 斜杠 `/math` 插入公式块
-- 点击公式进入源码编辑，回车保存、Esc 取消；语法错误直接显示源码和错误信息，不会崩
-- 存储就是标准 Markdown 数学语法，换任何支持 KaTeX/MathJax 的工具都能渲染
-- **单行 `$$…$$` 也认**（论文/聊天里复制来的一整行），打开文件和直接粘贴都可以
-- 从 JSON / 聊天记录里粘来的 `\\text{…}` 会在粘贴时修成 `\text{…}`；已有的旧笔记用
-  `node scripts/fix-math-escapes.mjs <workspace> [--write]` 批量修复（默认只报告不改）
+- Typing `$…$` converts as you go (**the content may not contain spaces**); for anything with spaces,
+  select it and press `∑` in the toolbar
+- `/math` inserts a block formula
+- Click a formula to edit its source; Enter saves, Esc cancels. Syntax errors show the source and the
+  message instead of crashing
+- Stored as standard Markdown math, so any KaTeX/MathJax tool renders it
+- **Single-line `$$…$$` is accepted too** (the form copied out of papers and chat logs)
+- `\\text{…}` pasted from JSON or chat is repaired to `\text{…}` on paste; existing notes can be fixed
+  in bulk with `node scripts/fix-math-escapes.mjs <workspace> [--write]` (dry-run by default)
 
-**为什么行内只认"没空格"的内容**：正文里 `$5 和 $10` 太常见。参考 Pandoc 的 `tex_math_dollars` 规则：
+**Why inline math forbids spaces**: `$5 and $10` is far too common in prose. The rules follow
+Pandoc's `tex_math_dollars`:
 
-| 规则 | 效果 |
+| Rule | Effect |
 |---|---|
-| 开 `$` 后不能紧跟空白 | `$ x$` 不算 |
-| 闭 `$` 前不能是空白 | `$x $` 不算 |
-| 闭 `$` 后不能紧跟数字 | `$5` 和 `$10` 不会被配对 |
-| 不能跨行 | 段落里漏一个 `$` 不会吞掉后文 |
-| `\$` 转义 | 真的想打美元符号 |
+| No space after the opening `$` | `$ x$` does not count |
+| No space before the closing `$` | `$x $` does not count |
+| No digit right after the closing `$` | `$5` and `$10` never pair up |
+| No line breaks | One stray `$` cannot swallow the next paragraph |
+| `\$` escapes | For a literal dollar sign |
 
-即时转换再收紧一条：**内容里不能有空格**。因为输入那一刻看不到后文，没法判断"闭 `$` 后面是不是数字"，只能靠这条兜住 `$5 和 $` 这类误伤。
-
----
-
-## 插件外壳
-
-插件是可选模式，和 Home / Chat 平级：
-
-- 侧栏导航多一个入口，点进去后**侧栏变成插件自己的菜单**，主区域渲染插件页面
-- 插件只能通过 `PluginHostApi` 做事：读工作区、读写自己的存储、发通知
-- 存储放在 **`~/.nexus/plugins/<id>/`**（跟着人走，不跟工作区），路径可用 `NL_PLUGIN_ROOT` 覆盖（测试用）
-- 注册表在 `renderer/src/plugins/registry.tsx`，外壳不写任何 `if (id === …)`
-
-第一个插件（学习）的界面规范见 [docs/PLUGIN-LEARN.md](docs/PLUGIN-LEARN.md)。
+Live conversion adds one more: **no spaces inside**. At typing time the app cannot see what follows,
+so it cannot know whether the closing `$` is followed by a digit — the stricter rule covers `$5 and $`.
 
 ---
 
-## 三栏布局
+## Plugins
 
-左（页面树）/ 中（文档）/ 右（面板）三栏，**分隔线可以拖拽**：
+Plugins are optional modes, peers of Home and Chat:
 
-- 两个把手都是 `role="separator"`，支持方向键 ← → 微调（±16px）、双击复位
-- 宽度存在 `localStorage['nl:layout']`，重开应用保持；左栏 200–380，右栏 280–560
-- 右栏用 `⌘⇧R`、菜单 `View → Show/hide right panel`、或 `⋯ → 外观与布局 → Right panel` 切换
-- 右栏由**面板注册表**驱动：`panels/registry.tsx` 里加一项就多一个 tab，外壳不写任何 `if (id === …)`
-- 第一个面板是**解析**：汇总当前页的所有解析，点击高亮对应块；切页自动刷新
+- A plugin adds an entry to the sidebar; opening it **turns the sidebar into the plugin's own menu**
+  and renders its pages in the main area
+- A plugin can only act through `PluginHostApi`: read the workspace, read/write its own storage,
+  notify
+- Storage lives in **`<workspace>/.nexus/plugins/<id>/`**, so a commit carries it with the notes
+  (the location can be overridden with `NL_PLUGIN_ROOT` for tests)
+- The registry is `renderer/src/plugins/registry.tsx`; the shell never writes `if (id === …)`
+
+The first plugin — **Learn** — is specified in [docs/PLUGIN-LEARN.md](docs/PLUGIN-LEARN.md):
+
+> Markdown, mind maps and canvases are ways to *present* knowledge; none of them guarantees it was
+> absorbed. Learn closes that loop: import a JSON outline of topics and knowledge points, practise
+> them in exam-style sessions, and let spaced repetition decide what comes back.
+
+- **Topics** and **Knowledge points** as sortable tables, with JSON import (prompt included)
+- **Practice** grades the whole paper after you submit — no feedback mid-session
+- **Question bank** and **mistake book**, where the book is the bank filtered to questions you marked
+  or missed
+- **Dashboard** scoped by a collapsible topic tree (H1–H4), showing due count, mastery, streak and
+  average score
+- Scheduling lives in one file (`scoring.ts`): two pure functions and a table of named constants
 
 ---
 
-## 界面语言
+## Three-column layout
 
-界面支持 **English / 中文**，**默认英文**，切换入口有两个：
+Page tree / document / panel, with **draggable dividers**:
 
-- `⋯ → 外观与布局 → Language`
-- 原生菜单 `View → Language`
-
-切换后**原生菜单、doc 界面的 `lang` 属性、所有可见文案**同时更新，选择记在 localStorage。
-实现细节见 [docs/I18N.md](docs/I18N.md)：字典放在 `shared/i18n/`，主进程与渲染进程共用一份，
-`zh.ts` 用 `satisfies Record<MessageKey, string>` 保证不缺键。
-
-笔记内容本身不翻译。
+- Both handles are `role="separator"` with ← → keyboard nudging (±16px) and double-click to reset
+- Widths persist in `localStorage['nl:layout']`; left 200–380px, right 280–560px
+- The right rail toggles with `⌘⇧R`, `View → Show/hide right panel`, or `⋯ → Appearance & layout`
+- The rail is driven by a **panel registry**: adding an entry to `panels/registry.tsx` adds a tab
+- The first panel is **Annotations**: every annotation on the page, click to highlight the block
 
 ---
 
-## 字号预设
+## Interface language
 
-页面正文有三档字号，在 `⋯ → 外观与布局 → 字号` 里切换，立即生效并记住：
+English / 中文, **English by default**. Two ways to switch:
 
-| 预设 | 正文 | H1 / H2 / H3 |
+- `⋯ → Appearance & layout → Language`
+- Native menu `View → Language`
+
+The native menu, the document's `lang` attribute and every visible string update together; the choice
+is stored in localStorage. Details in [docs/I18N.md](docs/I18N.md): dictionaries live in `shared/i18n/`,
+shared by main and renderer, and `zh.ts` uses `satisfies Record<MessageKey, string>` so a missing key
+fails the build. Note content is never translated.
+
+---
+
+## Type scale presets
+
+Three body sizes, under `⋯ → Appearance & layout → Size`, applied immediately and remembered:
+
+| Preset | Body | H1 / H2 / H3 |
 |---|---|---|
-| 小 | 14px | 36 / 23 / 20 |
-| **默认** | **16px** | **40 / 26 / 22** |
-| 大 | 18px | 44 / 29 / 25 |
+| Small | 14px | 36 / 23 / 20 |
+| **Default** | **16px** | **40 / 26 / 22** |
+| Large | 18px | 44 / 29 / 25 |
 
-初始那版是按参考截图 1:1 量的，而那正好是 Notion 的 **small text** 模式——日常用偏小，所以默认改成 16px。
-视觉回归截图会用 `NL_SMALL_TEXT=1` 强制回到 small text，保证和参考图仍然可比。
-
----
-
-## 动效
-
-| 位置 | 效果 |
-|---|---|
-| 侧栏收起/展开（⌘\） | 240px ↔ 0 宽度过渡（220ms），内部内容固定 240px 宽，收起时是裁剪而不是重排 |
-| 顶栏左区 | 同步收窄到 138px（交通灯 + 侧栏按钮） |
-| Home / Chat / 日历 切换 | 面板整体淡入 + 6px 位移；胶囊展开时文字再做一次 3px 滑入 |
-| 标签页选中 | 背景/边框 160ms 过渡 |
-
-全部动效都遵守 `prefers-reduced-motion: reduce`——系统开了"减弱动态效果"就自动关掉。
+The first version matched the reference screenshot 1:1 — which happens to be Notion's *small text*
+mode. It is small for daily use, so the default moved to 16px. Visual regression forces small text
+back with `NL_SMALL_TEXT=1`, keeping the comparison meaningful.
 
 ---
 
-## 主题系统（不写死样式）
+## Motion
 
-三层解析，后者覆盖前者：
-
-```
-内置预设 packages/theme/src/presets/notion-light.ts
-  ↓
-工作区 .notion-lite/theme.json      （M4，跟笔记库一起走）
-  ↓
-设置面板里的实时改动                （M4）
-  ↓
-:root { --nb-* }  →  组件只读变量
-```
-
-组件里只有 `var(--nb-color-text)`、`var(--nb-font-size)` 这类引用。
-`npm run lint:tokens` 会拦住任何写死的十六进制颜色、`font-size: 13px`、内容宽度。
-
-改主题 = 改一个 JSON。默认预设的每个数值都是从参考截图里量出来的：
-
-| 项目 | 值 |
+| Where | Effect |
 |---|---|
-| 侧栏 / 内容列 | 240px / 708px |
-| 正文 | 14px，行高 1.5 |
+| Sidebar collapse (`⌘\`) | 240px ↔ 0 width transition (220ms); content stays 240px wide, so it clips instead of reflowing |
+| Top-left area | Narrows to 138px in step (traffic lights + sidebar button) |
+| Home / Chat / Calendar | Panel fades in with a 6px shift; the label slides a further 3px |
+| Tab selection | Background/border transition, 160ms |
+
+Everything respects `prefers-reduced-motion: reduce`.
+
+---
+
+## Theming (no hardcoded styles)
+
+Three layers, later wins:
+
+```
+built-in preset packages/theme/src/presets/notion-light.ts
+  ↓
+workspace .notion-lite/theme.json     (M4, travels with the notes)
+  ↓
+live edits in the settings panel      (M4)
+  ↓
+:root { --nb-* }  →  components only read variables
+```
+
+Components contain only references like `var(--nb-color-text)` and `var(--nb-font-size)`.
+`npm run lint:tokens` rejects any hardcoded hex colour, `font-size: 13px`, or content width.
+
+Changing the theme means changing one JSON file. The default preset's numbers were measured off the
+reference screenshot:
+
+| Item | Value |
+|---|---|
+| Sidebar / content column | 240px / 708px |
+| Body | 14px, line-height 1.5 |
 | H1 / H2 / H3 | 36 / 23 / 20px |
-| 主文字 / 次要文字 | `#2C2C2C` / `#979895` |
-| 侧栏底色 / 主区底色 | `#FAF8F6` / `#FFFFFF` |
+| Primary / secondary text | `#2C2C2C` / `#979895` |
+| Sidebar / main background | `#FAF8F6` / `#FFFFFF` |
 
 ---
 
-## 视觉回归
+## Visual regression
 
 ```bash
 npm run visual
 ```
 
-用 Playwright 以 1470×1164（参考图尺寸）截图，与 `docs/ref/notion-reference.webp` 逐像素对比，
-输出各区域相似度，并在 `docs/visual-regression/` 生成 `actual.png`、`diff.png`、`compare.png`（左参考 / 中实际 / 右差异）。
+Playwright screenshots the app at 1470×1164 (the reference size) and compares it pixel by pixel with
+`docs/ref/notion-reference.webp`, writing `actual.png`, `diff.png` and `compare.png` (reference /
+actual / difference) into `docs/visual-regression/`.
 
-**当前分数（M3 + M2.5）**
-
-| 指标 | 数值 |
+| Metric | Value |
 |---|---|
-| 原始相似度 | 91.3% |
-| **对齐后相似度** | **92.8%**（内容整体比参考图上移 19px） |
-| 正文区 | 90.6% |
+| Raw similarity | ~91.3% |
+| **Aligned similarity** | **92.65%** (content sits 18px above the reference) |
 
-> 内容列从参考图的 620px 加宽到 708px（正文也放大到 16px），行宽变了，逐像素比对必然下降——
-> 这个数字现在衡量的是"和最初那张 Notion 截图的接近程度"，不再是"实现好坏"。功能正确性由 85 条 e2e 兜底。
+> The content column was widened from 620px to 708px and the body grown to 16px, so the pixel score
+> necessarily dropped: it now measures closeness to the original Notion screenshot, not quality.
+> Feature correctness is guarded by 201 e2e assertions instead.
 
-标签栏已经并入顶栏（按需求改动），页面比参考图整体高 30px，所以原始逐像素分数必然下降。
-`diff.py` 现在会额外搜索最佳垂直偏移（±48px）并报告对齐后的分数——这个数字衡量的才是"排版保真度"，
-而原始分数衡量的是"和参考图的版面是否一致"。
+The gap is dominated by glyph rasterisation — the reference was rendered at 1.57× DPR and scaled, so
+sub-pixel glyph positions cannot match exactly. Structurally the layout is aligned: the 29 body
+blocks sit within 3.6px of the reference on average, and the first nine are within 1px. The number is
+a **regression guard**: any change that drops it changed the visuals.
 
-差距集中在文字栅格化：参考图是 1.57× DPR 渲染后缩放的，逐字形亚像素位置不可能完全一致。
-结构层面已经对齐——29 个正文块的垂直位置平均偏差 3.6px，其中前 9 块误差 ≤1px。
-它的用途是**回归护栏**：任何改动让分数掉下来，就说明视觉被改坏了。从 M0 到 M3，这个数字一直是 93.18%。
-
-`npm run e2e` 目前有 **108 条断言**，覆盖工作区 CRUD、文件名跟随标题、子页面与层级、拖拽排序、搜索、编辑器写回、斜杠菜单、块拖拽、Callout 往返、外部改动同步、版本回滚、草稿恢复、目录栏的展开/收起/滚动、快捷键重绑与恢复默认、多标签的开/关/切换、剪贴板图片落盘与渲染、远程图片本地化（用本地 HTTP 服务器实测）、中英文切换（含原生菜单）、页面块创建与内部链接跳转、重命名后的链接重写与层级保持、三栏分栏拖拽与宽度持久化、解析块的块 id 与锚点往返、右栏面板注册表与解析列表、孤儿解析的修复、行内/块公式与美元符号误伤。
+`npm run e2e` currently runs **201 assertions**, covering workspace CRUD, filenames following titles,
+sub-pages and hierarchy, drag ordering, search, editor write-back, the slash menu, block dragging,
+callout round-trip, external change sync, version rollback, draft recovery, the outline column,
+keybinding rebinding, multi-tab behaviour, clipboard images, remote image localisation (against a
+local HTTP server), language switching (including the native menu), page blocks and internal links,
+link rewriting after rename, three-column dragging and persistence, annotations and block ids, the
+panel registry, orphan repair, inline/block formulas, the plugin shell, the Learn plugin's tables and
+exam flow, commit/push, and repository initialisation.
 
 ---
 
-## 里程碑
+## Milestones
 
-- [x] **M0** 骨架 + 主题管道 + 视觉回归
-- [x] **M1** 工作区与侧栏：扫描真实目录、页面增删改拖拽、⌘K 搜索
-- [x] **M2** 块编辑器：TipTap schema、斜杠菜单、浮动工具条、Markdown 双向序列化
-- [x] **M2.5** 块拖拽手柄、表格、Callout（GitHub alert 语法）、高亮
-- [x] **M5（部分）** 目录、子页面层级、文件名跟随标题、块手柄居中
-- [x] **M5（部分）** 原生菜单栏、可自定义快捷键 + 恢复默认
-- [ ] **M2.6** Toggle 折叠块、图片粘贴落盘到 `assets/`
-- [ ] **M4** 主题编辑面板（V2）
-- [ ] **M6** 打包 dmg（V2）
-- [x] **M3** 持久化：frontmatter、原子写、外部改动监听、本地版本历史、崩溃草稿
-- [ ] **M4** 主题编辑面板、明暗模式、导入导出
-- [x] **M5** 打磨：多标签、快捷键、菜单栏
-- [ ] **M6** 打包 dmg
+- [x] **M0** Skeleton, theme pipeline, visual regression
+- [x] **M1** Workspace and sidebar: real directories, page CRUD, drag and drop, ⌘K search
+- [x] **M2** Block editor: TipTap schema, slash menu, floating toolbar, Markdown round trip
+- [x] **M2.5** Block handles, tables, callouts (GitHub alert syntax), highlight
+- [x] **M3** Persistence: frontmatter, atomic writes, external change watching, local history, crash drafts
+- [x] **M5** Polish: tabs, keybindings, native menu, outline, sub-page hierarchy
+- [x] **M7** Git panel: status, commit, pull, push, initialise, remote
+- [x] **M8** Plugins: shell, host API, the Learn plugin
+- [ ] **M2.6** Toggle blocks, images stored under `assets/`
+- [ ] **M4** Theme editor panel, light/dark, import/export
+- [ ] **M6** Package a dmg
 
-详见 [docs/PLAN.md](docs/PLAN.md)。
+See [docs/PLAN.md](docs/PLAN.md) for the details.
