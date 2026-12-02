@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { findPage, type DocStructure, type PageNode } from '@nl/core'
 import { useApp } from '../store'
@@ -228,6 +228,7 @@ export function PageTree(): JSX.Element {
   const loadOutline = useApp((s) => s.loadOutline)
   const loadStructure = useApp((s) => s.loadStructure)
   const scrollToHeading = useApp((s) => s.scrollToHeading)
+  const lastJump = useRef<string | null>(null)
   const docVersion = useApp((s) => s.docVersion)
   const levels = useApp((s) => s.outlineLevels)
   const t = useT()
@@ -326,6 +327,15 @@ export function PageTree(): JSX.Element {
         style={{ paddingLeft }}
         title={row.item.text}
         onClick={() => {
+          // First click brings the reader to the heading (opening the page that
+          // owns it if needed); a second click on the same row follows the
+          // sub-page link instead of scrolling again.
+          const same = lastJump.current === `${row.ownerRel}#${row.index}`
+          lastJump.current = `${row.ownerRel}#${row.index}`
+          if (row.pageRel && same) {
+            void openPage(row.pageRel)
+            return
+          }
           if (isActive) scrollToHeading(row.index)
           else void openPage(row.ownerRel)
         }}

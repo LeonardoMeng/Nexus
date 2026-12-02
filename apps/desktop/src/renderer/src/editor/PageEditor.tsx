@@ -68,11 +68,26 @@ interface PageEditorProps {
   onOutline?: (items: OutlineEntry[]) => void
 }
 
+/**
+ * Outline text of a heading.
+ *
+ * `textContent` skips leaf nodes, and sub-page links are leaf atoms — without
+ * this their outline rows would be blank.
+ */
+function headingText(node: any): string {
+  let text = ''
+  node.forEach((child: any) => {
+    if (child.type?.name === 'pageLink') text += `📄 ${String(child.attrs?.title ?? '')}`
+    else text += child.text ?? ''
+  })
+  return text.trim()
+}
+
 function collectOutline(editor: { state: { doc: { forEach: (fn: (node: any) => void) => void; childCount: number } } }): OutlineEntry[] {
   const items: OutlineEntry[] = []
   editor.state.doc.forEach((node: any) => {
     if (node.type?.name === 'heading') {
-      items.push({ level: Number(node.attrs?.level ?? 2), text: node.textContent })
+      items.push({ level: Number(node.attrs?.level ?? 2), text: headingText(node) })
     }
   })
   return items

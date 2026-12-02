@@ -776,6 +776,29 @@ try {
   )
   check('点内部链接跳到子页面', true)
   check('父级标题没有跟着消失', (await page.locator('.toc-heading').count()) >= 1)
+  // The outline row scrolls first; clicking it again opens the sub-page.
+  await page.keyboard.press('Meta+Shift+O')
+  await page.waitForTimeout(500)
+  const childRow = page.locator('.toc__item', { hasText: '📄' }).last()
+  if ((await childRow.count()) > 0) {
+    await childRow.click()
+    await page.waitForTimeout(500)
+    check(
+      '目录点第一次留在当前页',
+      (await page.locator('.doc__title').first().textContent()) === '父页面',
+    )
+    await childRow.click()
+    await page.waitForTimeout(700)
+    check(
+      '目录再点一次打开子页面',
+      (await page.locator('.doc__title').first().textContent()) !== '父页面',
+    )
+    await page.locator('.treerow', { hasText: '父页面' }).first().click()
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Meta+Shift+O')
+    await page.waitForTimeout(300)
+  }
+
 
   console.log('\n[20] 三栏与分栏拖拽')
   check('右栏默认关闭', (await page.locator('.panelrail').count()) === 0)

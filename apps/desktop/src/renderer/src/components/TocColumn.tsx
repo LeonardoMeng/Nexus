@@ -10,16 +10,35 @@ import { useT } from '../i18n'
  * Styled as the floating panel Notion shows, but pinned in place instead of
  * being a popover: same card, different behaviour.
  */
+/**
+ * The page a heading links to, read from the rendered document.
+ *
+ * The outline carries text only, but the editor renders sub-page links as
+ * `[data-page-link]` atoms, and both lists walk the headings in the same order.
+ */
+function headingPageAt(index: number): string | null {
+  const headings = document.querySelectorAll<HTMLElement>(
+    '.nb-editor h1, .nb-editor h2, .nb-editor h3, .nb-editor h4',
+  )
+  const element = headings[index]
+  const link = element?.querySelector<HTMLElement>('[data-page-link]')
+  const rel = link?.getAttribute('data-rel-path')
+  return rel ? decodeURIComponent(rel) : null
+}
+
 export function TocColumn(): JSX.Element | null {
   const outline = useApp((state) => state.outline)
   const doc = useApp((state) => state.doc)
   const open = useApp((state) => state.tocOpen)
   const toggleToc = useApp((state) => state.toggleToc)
   const scrollToHeading = useApp((state) => state.scrollToHeading)
+  const openPage = useApp((state) => state.openPage)
   const t = useT()
 
   const [activeIndex, setActiveIndex] = useState(-1)
   const frame = useRef<number | null>(null)
+  /** The row that was just used to scroll — clicking it again opens its page. */
+  const lastClicked = useRef<number | null>(null)
 
   // Track which heading the reader is currently inside.
   useEffect(() => {
@@ -99,7 +118,19 @@ export function TocColumn(): JSX.Element | null {
                 .filter(Boolean)
                 .join(' ')}
               title={item.text}
-              onClick={() => scrollToHeading(index)}
+              onClick={() => {
+                // The first click scrolls to the heading; clicking the same row
+                // again opens the sub-page it points at. Tracking the last
+                // click rather than the scroll position keeps this predictable
+                // when several short headings fit on screen.
+                const target = headingPageAt(index)
+                if (target && lastClicked.current === index) {
+                  void openPage(target)
+                  return
+                }
+                lastClicked.current = index
+                scrollToHeading(index)
+              }}
             >
               {item.text}
             </button>
