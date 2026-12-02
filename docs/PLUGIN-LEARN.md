@@ -531,3 +531,54 @@ AI / Transformer               →   AI / Attention / Transformer
 ```
 
 合计 **40 条**断言（调度 8 + 数据 15 + 主题 17）。
+
+
+---
+
+# v0.6 · 题库、错题本与交卷式练习（已实现）
+
+## 菜单
+
+```
+Learn
+├ Dashboard
+├ Review              ← 分组
+│   ├ Practice
+│   ├ Question bank
+│   └ Mistake book
+├ Topics
+├ Knowledge points
+└ Settings
+```
+
+## Question 是一等实体
+
+```ts
+interface Question {
+  id, pointId, type: 'explain' | 'cloze'
+  prompt, reference
+  origin: 'auto' | 'manual'
+  attempts, lastScore, wrongCount, bookmarked
+}
+```
+
+- 每个知识点**懒生成**一道默认题（`Explain "…"`），已有的不覆盖
+- **掌握度记在知识点**；题目只记"怎么考、考过几次"
+- 错题本 = `bookmarked || wrongCount > 0`——自动与手动两种来源
+
+## 交卷式练习
+
+```
+开始卡片（待做数 · 范围）→ 逐题作答（无评分）→ 交卷 → 整卷批改 → 报表 → 保存
+```
+
+答题过程中只显示「已答 n/N」，不给任何反馈——保住"做题的感觉"。
+
+## 表
+
+| 页面 | 内容 |
+|---|---|
+| Question bank | 全部题目 · 按答错次数排序 · 可勾选入错题本、可删除 |
+| Mistake book | 同一张表，过滤条件写死为"标过或答错过" |
+
+题库与错题本**共用同一个组件**，只是 `mode` 不同。

@@ -8,6 +8,7 @@ import { PointsTable } from './PointsTable'
 import { TopicsPanel } from './TopicsPanel'
 import { PointDialog, TopicDialog } from './Dialogs'
 import { ReviewPanel } from './ReviewPanel'
+import { QuestionsPanel } from './QuestionsPanel'
 import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
@@ -108,7 +109,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         }}
         onPractice={(key) => {
           setPracticeTopicId(storedTopics.find((topic) => topic.key === key)?.id ?? null)
-          setScreen('review')
+          setScreen('practice')
         }}
         onImport={async (nextPoints, nextTopics) => {
           if (nextTopics.length > 0) await store.upsertTopics(nextTopics)
@@ -150,6 +151,30 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
           </div>
         </dl>
       </div>
+    )
+  }
+
+  if (screen === 'bank' || screen === 'mistakes') {
+    return (
+      <QuestionsPanel
+        mode={screen === 'bank' ? 'bank' : 'mistakes'}
+        questions={questions}
+        points={points}
+        onBookmark={(question, bookmarked) => {
+          void store
+            .upsertQuestions([{ ...question, bookmarked }])
+            .then(reload)
+        }}
+        onDelete={(question) => {
+          if (!window.confirm(t('plugin.learn.confirmDeleteQuestion', { prompt: question.prompt })))
+            return
+          void store.removeQuestion(question.id).then(reload)
+        }}
+        onPractice={() => {
+          setPracticeTopicId(null)
+          setScreen('practice')
+        }}
+      />
     )
   }
 

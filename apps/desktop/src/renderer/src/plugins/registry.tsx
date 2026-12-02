@@ -15,7 +15,9 @@ export const PLUGINS: PluginDefinition[] = [
     icon: <BookOpenIcon size={15} />,
     screens: [
       { id: 'dashboard', titleKey: 'plugin.learn.dashboard' },
-      { id: 'review', titleKey: 'plugin.learn.review' },
+      { id: 'practice', titleKey: 'plugin.learn.practice', groupKey: 'plugin.learn.review' },
+      { id: 'bank', titleKey: 'plugin.learn.bank', groupKey: 'plugin.learn.review' },
+      { id: 'mistakes', titleKey: 'plugin.learn.mistakes', groupKey: 'plugin.learn.review' },
       { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
       { id: 'points', titleKey: 'plugin.learn.points' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },

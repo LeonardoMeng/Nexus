@@ -1143,7 +1143,7 @@ try {
   check('侧栏出现插件入口', (await page.locator('.quicknav__item').count()) === 4)
   check(
     '插件有自己的菜单',
-    (await page.locator('.pluginmenu__item').allTextContents()).length === 5,
+    (await page.locator('.pluginmenu__item').allTextContents()).length === 7,
     (await page.locator('.pluginmenu__item').allTextContents()).join(','),
   )
   check('主区域渲染插件视图', (await page.locator('.plugin-page h1').count()) === 1)
@@ -1267,8 +1267,13 @@ try {
   await page.waitForTimeout(700)
   check('删除知识点生效', (await page.locator('.ptable__table tbody tr').count()) === 2)
 
-  // Review: submit the paper, then the report appears.
-  await page.locator('.pluginmenu__item', { hasText: 'Review' }).click()
+  // Review is a group: Practice, Question bank, Mistake book.
+  check(
+    'Review 变成分组',
+    (await page.locator('.pluginmenu__group').allTextContents()).includes('Review'),
+  )
+
+  await page.locator('.pluginmenu__item', { hasText: 'Practice' }).click()
   await page.waitForTimeout(600)
   check('练习有开始卡片', (await page.locator('.startcard').count()) === 1)
   await page.locator('.plugin-button', { hasText: 'Start review' }).click()
@@ -1301,6 +1306,23 @@ try {
     learnQuestions.questions.some((question) => question.attempts > 0),
     JSON.stringify(learnQuestions.questions.map((q) => q.attempts)),
   )
+
+  // Bank and mistake book are the same table with different filters.
+  await page.locator('.pluginmenu__item', { hasText: 'Question bank' }).first().click()
+  await page.waitForTimeout(700)
+  const bankRows = await page.locator('.ptable__table tbody tr').count()
+  check('题库列出题目', bankRows >= 1, String(bankRows))
+  await page.locator('.pluginmenu__item', { hasText: 'Mistake book' }).click()
+  await page.waitForTimeout(600)
+  const mistakeRows = await page.locator('.ptable__table tbody tr').count()
+  await page.locator('.pluginmenu__item', { hasText: 'Question bank' }).click()
+  await page.waitForTimeout(500)
+  await page.locator('.ptable__table tbody tr input[type=checkbox]').first().check()
+  await page.waitForTimeout(900)
+  await page.locator('.pluginmenu__item', { hasText: 'Mistake book' }).click()
+  await page.waitForTimeout(600)
+  const markedRows = await page.locator('.ptable__table tbody tr').count()
+  check('错题本收录标记的题', markedRows >= 1 && markedRows >= mistakeRows, `${mistakeRows} → ${markedRows}`)
 
   const learnPoints = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),
