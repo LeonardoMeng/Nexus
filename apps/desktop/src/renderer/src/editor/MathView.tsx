@@ -14,7 +14,6 @@ export function MathView({ node, updateAttributes, selected }: NodeViewProps): J
   const block = node.type.name === 'mathBlock'
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(latex)
-  const [error, setError] = useState<string | null>(null)
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const locale = useApp((state) => state.locale)
 
@@ -26,6 +25,8 @@ export function MathView({ node, updateAttributes, selected }: NodeViewProps): J
     if (editing) areaRef.current?.focus()
   }, [editing])
 
+  // Derived, not state: calling setState while rendering is what used to send
+  // React into "too many re-renders" on pages with several formulas.
   let html = ''
   let failure: string | null = null
   try {
@@ -36,9 +37,7 @@ export function MathView({ node, updateAttributes, selected }: NodeViewProps): J
     })
   } catch (error_) {
     failure = error_ instanceof Error ? error_.message : String(error_)
-    setError(failure)
   }
-  if (!failure && error) setError(null)
 
   if (editing) {
     return (
@@ -83,9 +82,9 @@ export function MathView({ node, updateAttributes, selected }: NodeViewProps): J
       title={translate(locale, 'editor.math.edit')}
       onClick={() => setEditing(true)}
     >
-      {error ? (
+      {failure ? (
         <span className="nb-math__error">
-          ${latex}$ — {error}
+          ${latex}$ — {failure}
         </span>
       ) : (
         <span dangerouslySetInnerHTML={{ __html: html }} />
