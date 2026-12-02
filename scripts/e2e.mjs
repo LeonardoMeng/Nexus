@@ -30,6 +30,8 @@ await rm(workDir, { recursive: true, force: true })
 // Fresh profile: localStorage (tabs, keymap, TOC, font size) must not leak
 // between runs or the assertions become order-dependent.
 await rm(path.join(root, '.cache', 'userdata-e2e-run'), { recursive: true, force: true })
+// Plugin storage persists by design; tests start from an empty one.
+await rm(path.join(root, '.cache', 'plugin-root'), { recursive: true, force: true })
 await mkdir(workDir, { recursive: true })
 await cp(path.join(root, 'fixtures', 'notes'), workDir, { recursive: true })
 
@@ -1135,7 +1137,7 @@ try {
   check('侧栏出现插件入口', (await page.locator('.quicknav__item').count()) === 4)
   check(
     '插件有自己的菜单',
-    (await page.locator('.pluginmenu__item').allTextContents()).length === 3,
+    (await page.locator('.pluginmenu__item').allTextContents()).length === 4,
     (await page.locator('.pluginmenu__item').allTextContents()).join(','),
   )
   check('主区域渲染插件视图', (await page.locator('.plugin-page h1').count()) === 1)
@@ -1143,6 +1145,27 @@ try {
   await page.locator('.pluginmenu__item', { hasText: 'Settings' }).click()
   await page.waitForTimeout(600)
   check('设置页显示主题数', (await page.locator('.plugin-facts dd').count()) === 3)
+
+  // Topics: scan → import → nothing left to import.
+  await page.locator('.pluginmenu__item', { hasText: 'Topics' }).click()
+  await page.waitForTimeout(400)
+  await page.locator('.plugin-button', { hasText: 'Scan workspace' }).click()
+  await page.waitForTimeout(1800)
+  const newTopics = await page.locator('.topiclist__item').count()
+  check('扫描出新主题', newTopics > 0, String(newTopics))
+  await page.locator('.plugin-button--primary').click()
+  await page.waitForTimeout(900)
+  await page.locator('.plugin-button', { hasText: 'Scan workspace' }).click()
+  await page.waitForTimeout(800)
+  check(
+    '已入库的主题不再显示',
+    (await page.locator('.topiclist__item').count()) === 0 &&
+      ((await page.locator('.plugin-page__meta').textContent()) ?? '').includes('already up to date'),
+  )
+  const topicsFile = JSON.parse(
+    await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'topics.json'), 'utf8'),
+  )
+  check('主题落盘', topicsFile.topics.length === newTopics, String(topicsFile.topics.length))
 
   // Knowledge points: import a payload and see it listed.
   await page.locator('.pluginmenu__item', { hasText: 'Knowledge points' }).click()

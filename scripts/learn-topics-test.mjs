@@ -1,4 +1,4 @@
-import { buildTopics, slugifyPath } from '../apps/desktop/src/renderer/src/plugins/learn/topics.ts'
+import { buildTopics, diffTopics, retargetPoints, slugifyPath, topicKey } from '../apps/desktop/src/renderer/src/plugins/learn/topics.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -26,6 +26,44 @@ chk('slug 支持中文', slugifyPath(['人工智能', '注意力机制']) === '�
 chk('空标题被跳过', buildTopics([{ relPath: 'x.md', title: 'X', headings: [h(1, '  ')] }]).length === 0)
 chk('层级回退正确', buildTopics([{ relPath: 'x.md', title: 'X', headings: [h(1, 'A'), h(2, 'B'), h(1, 'C')] }])
   .map((t) => t.path.join('/')).join('|') === 'X/A|X/A/B|X/C')
+
+// ---- diff against what was imported -------------------------------------
+const source = (headings) => [{ relPath: 'AI/_index.md', title: 'AI', headings }]
+const stored = (topic) => ({
+  key: topic.key,
+  id: topic.id,
+  path: topic.path,
+  level: topic.level,
+  pageRel: topic.pageRel,
+  importedAt: '2026-12-01T00:00:00.000Z',
+})
+
+const firstScan = buildTopics(source([h(1, 'Transformer'), h(2, 'Attention')]))
+const empty = diffTopics(firstScan, [])
+chk('首次扫描全部是新主题', empty.added.length === 2 && empty.changed.length === 0)
+
+const imported = firstScan.map(stored)
+const rescan = diffTopics(firstScan, imported)
+chk('已入库的不再显示', rescan.added.length === 0 && rescan.unchanged === 2)
+
+// a heading moves: same text, new path → reported as changed, not added
+const movedScan = buildTopics(source([h(1, 'Attention'), h(2, 'Transformer')]))
+const moved = diffTopics(movedScan, imported)
+chk('层级变化被识别为 changed', moved.changed.length === 2 && moved.added.length === 0,
+  `changed ${moved.changed.length}`)
+
+chk('同页同标题的 key 稳定', topicKey('AI/_index.md', 'Attention') === topicKey('AI/_index.md', ' attention '))
+
+// points follow the moved topic
+const point = {
+  id: 'p1', name: 'X', aliases: [], statement: 's', topics: [firstScan[1].id],
+  createdAt: '', mastery: 0, reviews: 0, lastReviewedAt: null, dueAt: null,
+}
+const retargeted = retargetPoints([point], moved.changed)
+// "Attention" became the H1, so its topic id is now ai/attention.
+chk('移动后知识点跟着改指向', retargeted.points[0].topics[0] === 'ai/attention',
+  `${point.topics[0]} → ${retargeted.points[0].topics[0]}`)
+chk('记录了受影响的点数', retargeted.touched === 1)
 
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')

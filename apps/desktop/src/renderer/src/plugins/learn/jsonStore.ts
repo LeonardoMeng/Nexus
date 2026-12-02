@@ -5,12 +5,14 @@ import {
   type LearnSettings,
   type Point,
   type ReviewLog,
+  type StoredTopic,
 } from './types.ts'
 import { registerStoreBackend, type PointStore } from './store.ts'
 
 const POINTS_FILE = 'points.json'
 const REVIEWS_FILE = 'reviews.jsonl'
 const SETTINGS_FILE = 'settings.json'
+const TOPICS_FILE = 'topics.json'
 
 interface PointsFile {
   version: number
@@ -31,6 +33,7 @@ export class JsonPointStore implements PointStore {
   readonly kind = 'json'
 
   private points: Point[] | null = null
+  private topics: StoredTopic[] | null = null
   private reviews: ReviewLog[] | null = null
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -98,6 +101,38 @@ export class JsonPointStore implements PointStore {
       }
 
       await this.flushPoints()
+      return { created, updated }
+    })
+  }
+
+  private async loadTopics(): Promise<StoredTopic[]> {
+    if (this.topics) return this.topics
+    const raw = await this.port.read(TOPICS_FILE)
+    this.topics = parseTopics(raw)
+    return this.topics
+  }
+
+  allTopics(): Promise<StoredTopic[]> {
+    return this.run(async () => [...(await this.loadTopics())])
+  }
+
+  upsertTopics(topics: StoredTopic[]): Promise<{ created: number; updated: number }> {
+    return this.run(async () => {
+      const list = await this.loadTopics()
+      let created = 0
+      let updated = 0
+      for (const incoming of topics) {
+        const index = list.findIndex((topic) => topic.key === incoming.key)
+        if (index >= 0) {
+          list[index] = { ...incoming }
+          updated += 1
+        } else {
+          list.push({ ...incoming })
+          created += 1
+        }
+      }
+      this.topics = list
+      await this.port.write(TOPICS_FILE, JSON.stringify({ version: SCHEMA_VERSION, topics: list }, null, 2))
       return { created, updated }
     })
   }
@@ -193,6 +228,18 @@ function parsePoints(raw: string | null): Point[] {
     if (Array.isArray(parsed)) return sanitise(parsed)
     if (parsed && Array.isArray(parsed.points)) return sanitise(parsed.points)
     return []
+  } catch {
+    return []
+  }
+}
+
+function parseTopics(raw: string | null): StoredTopic[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as { topics?: StoredTopic[] } | StoredTopic[]
+    const list = Array.isArray(parsed) ? parsed : parsed.topics
+    if (!Array.isArray(list)) return []
+    return list.filter((topic) => topic && typeof topic.key === 'string')
   } catch {
     return []
   }

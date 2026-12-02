@@ -1,4 +1,5 @@
 import type { HeadingItem } from '@nl/core'
+import type { Point, StoredTopic } from './types.ts'
 
 /**
  * Topics come from the notes, never from the plugin.
@@ -8,6 +9,8 @@ import type { HeadingItem } from '@nl/core'
  * path so they survive edits elsewhere in the file.
  */
 export interface Topic {
+  /** Stable identity (page + heading text); `id` is the display slug. */
+  key: string
   id: string
   title: string
   /** Page title first, then the heading chain. */
@@ -61,6 +64,7 @@ export function buildTopics(sources: TopicSource[]): Topic[] {
       if (seen.has(id)) continue
       seen.add(id)
       topics.push({
+        key: topicKey(source.relPath, chain[chain.length - 1]),
         id,
         title: chain[chain.length - 1],
         path,
@@ -80,4 +84,76 @@ export function topicsForPoint(topics: Topic[], pointTopics: string[]): Topic[] 
     const topic = byId.get(id)
     return topic ? [topic] : []
   })
+}
+
+
+/** Stable identity of a heading: page + heading text. */
+export function topicKey(pageRel: string, title: string): string {
+  return `${pageRel}#${title.trim().toLowerCase()}`
+}
+
+export interface TopicDiff {
+  /** Topics the store has never seen. */
+  added: Topic[]
+  /** Already imported, but the heading moved to a different level or parent. */
+  changed: { topic: Topic; previous: StoredTopic }[]
+  /** Unchanged and already imported — nothing to show. */
+  unchanged: number
+}
+
+/**
+ * Compare what the notes currently say with what the plugin imported.
+ *
+ * A topic is identified by page + heading text, so moving a heading is reported
+ * as `changed` instead of `added` — the id (and therefore the points pointing at
+ * it) can then be migrated rather than forked.
+ */
+export function diffTopics(current: Topic[], stored: StoredTopic[]): TopicDiff {
+  const byKey = new Map(stored.map((topic) => [topic.key, topic]))
+  const added: Topic[] = []
+  const changed: { topic: Topic; previous: StoredTopic }[] = []
+  let unchanged = 0
+
+  for (const topic of current) {
+    const previous = byKey.get(topic.key)
+    if (!previous) {
+      added.push(topic)
+      continue
+    }
+    const samePath = previous.id === topic.id && previous.level === topic.level
+    if (samePath) {
+      unchanged += 1
+      continue
+    }
+    changed.push({ topic, previous })
+  }
+
+  return { added, changed, unchanged }
+}
+
+/**
+ * After accepting a moved topic, re-point every point that referenced its old id.
+ * Returns how many points changed, for the confirmation message.
+ */
+export function retargetPoints(points: Point[], changes: { topic: Topic; previous: StoredTopic }[]): {
+  points: Point[]
+  touched: number
+} {
+  const mapping = new Map(changes.map((change) => [change.previous.id, change.topic.id]))
+  let touched = 0
+
+  const next = points.map((point) => {
+    let changed = false
+    const topics = point.topics.map((id) => {
+      const target = mapping.get(id)
+      if (!target) return id
+      changed = true
+      return target
+    })
+    if (!changed) return point
+    touched += 1
+    return { ...point, topics }
+  })
+
+  return { points: next, touched }
 }

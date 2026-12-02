@@ -104,6 +104,14 @@ export const en = {
   'plugin.learn.pointsCount': 'Knowledge points',
   'plugin.learn.backend': 'Storage',
   'plugin.learn.reviewPending': '{n} point(s) never reviewed.',
+  'plugin.learn.topicsMenu': 'Topics',
+  'plugin.learn.topicsTitle': 'Topics',
+  'plugin.learn.topicsLead': 'Scan the notes for headings. Only what is new or changed is listed.',
+  'plugin.learn.scan': 'Scan workspace',
+  'plugin.learn.topicsClean': 'Nothing to import — {n} topic(s) already up to date.',
+  'plugin.learn.topicsNew': '{n} new topic(s)',
+  'plugin.learn.topicsChanged': '{n} moved topic(s)',
+  'plugin.learn.acceptTopics': 'Import {n} topic(s)',
 
   // ---- right-rail panels ------------------------------------------------
   'panel.annotations.title': 'Annotations',

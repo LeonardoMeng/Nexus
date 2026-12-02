@@ -21,6 +21,21 @@ export interface Point {
   dueAt: string | null
 }
 
+/** A topic that has been imported into the plugin. */
+export interface StoredTopic {
+  /**
+   * Stable identity: page + heading text. Moving the heading under another
+   * parent keeps the key, so the change can be reported instead of looking new.
+   */
+  key: string
+  /** Slug of the full path; changes when the heading moves. */
+  id: string
+  path: string[]
+  level: number
+  pageRel: string
+  importedAt: string
+}
+
 export interface ReviewLog {
   pointId: string
   at: string

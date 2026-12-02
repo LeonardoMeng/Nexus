@@ -16,6 +16,7 @@ export const PLUGINS: PluginDefinition[] = [
     screens: [
       { id: 'review', titleKey: 'plugin.learn.review' },
       { id: 'points', titleKey: 'plugin.learn.points' },
+      { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,

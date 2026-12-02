@@ -3,7 +3,7 @@ import type { PluginHostApi } from '../types'
 import { createPointStore, type PointStore } from './store.ts'
 import { JsonPointStore } from './jsonStore.ts'
 import { buildTopics, type Topic } from './topics.ts'
-import type { LearnSettings, Point } from './types.ts'
+import type { LearnSettings, Point, StoredTopic } from './types.ts'
 
 /** Adapts the host data port to the store's `DataPort` contract. */
 function portFrom(api: PluginHostApi) {
@@ -18,9 +18,12 @@ export interface LearnState {
   store: PointStore
   points: Point[]
   topics: Topic[]
+  storedTopics: StoredTopic[]
   settings: LearnSettings | null
   loading: boolean
   reload: () => Promise<void>
+  /** Re-reads the workspace and returns the fresh values (state may lag). */
+  scan: () => Promise<{ topics: Topic[]; storedTopics: StoredTopic[] }>
 }
 
 /**
@@ -35,6 +38,7 @@ export function useLearn(api: PluginHostApi): LearnState {
 
   const [points, setPoints] = useState<Point[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
+  const [storedTopics, setStoredTopics] = useState<StoredTopic[]>([])
   const [settings, setSettings] = useState<LearnSettings | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -43,6 +47,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     const [nextPoints, nextSettings] = await Promise.all([store.all(), store.readSettings()])
     setPoints(nextPoints)
     setSettings(nextSettings)
+    setStoredTopics(await store.allTopics())
 
     const pages = await api.workspace.pages()
     const sources = await Promise.all(
@@ -52,8 +57,25 @@ export function useLearn(api: PluginHostApi): LearnState {
         headings: await api.workspace.outline(page.relPath).catch(() => []),
       })),
     )
-    setTopics(buildTopics(sources))
+    const nextTopics = buildTopics(sources)
+    setTopics(nextTopics)
     setLoading(false)
+  }
+
+  const scan = async (): Promise<{ topics: Topic[]; storedTopics: StoredTopic[] }> => {
+    const pages = await api.workspace.pages()
+    const sources = await Promise.all(
+      flatten(pages).map(async (page) => ({
+        relPath: page.relPath,
+        title: page.title,
+        headings: await api.workspace.outline(page.relPath).catch(() => []),
+      })),
+    )
+    const fresh = buildTopics(sources)
+    const stored = await store.allTopics()
+    setTopics(fresh)
+    setStoredTopics(stored)
+    return { topics: fresh, storedTopics: stored }
   }
 
   useEffect(() => {
@@ -61,7 +83,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
 
-  return { store, points, topics, settings, loading, reload }
+  return { store, points, topics, storedTopics, settings, loading, reload, scan }
 }
 
 function flatten(nodes: import('@nl/core').PageNode[]): import('@nl/core').PageNode[] {

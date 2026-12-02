@@ -3,6 +3,8 @@ import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import type { PluginHostApi } from '../types'
 import { useLearn } from './useLearn.ts'
+import { diffTopics, retargetPoints, type TopicDiff } from './topics.ts'
+import type { StoredTopic } from './types.ts'
 import { mergeByName } from './jsonStore.ts'
 import { nameKey, type Point } from './types.ts'
 
@@ -41,11 +43,13 @@ function parseImport(raw: string): { points: Point[]; error: string | null } {
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, topics, loading, reload } = useLearn(api)
+  const { store, points, topics, loading, reload, scan } = useLearn(api)
   const [search, setSearch] = useState('')
   const [draft, setDraft] = useState('')
   const [preview, setPreview] = useState<{ created: number; merged: number; points: Point[] } | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  const [topicDiff, setTopicDiff] = useState<TopicDiff | null>(null)
+  const [topicBusy, setTopicBusy] = useState(false)
 
   const visible = useMemo(() => {
     const query = nameKey(search)
@@ -147,6 +151,100 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
             {importError && <span className="plugin-error">{importError}</span>}
           </div>
         </section>
+      </div>
+    )
+  }
+
+  if (screen === 'topics') {
+    const selected = topicDiff ? [...topicDiff.added, ...topicDiff.changed.map((c) => c.topic)] : []
+    const accept = async () => {
+      if (!topicDiff) return
+      setTopicBusy(true)
+      const now = new Date().toISOString()
+      const toStore: StoredTopic[] = selected.map((topic) => ({
+        key: topic.key,
+        id: topic.id,
+        path: topic.path,
+        level: topic.level,
+        pageRel: topic.pageRel,
+        importedAt: now,
+      }))
+      if (toStore.length > 0) await store.upsertTopics(toStore)
+
+      // Points that referenced a moved topic follow it.
+      if (topicDiff.changed.length > 0) {
+        const { points: nextPoints, touched } = retargetPoints(points, topicDiff.changed)
+        if (touched > 0) await store.upsert(nextPoints)
+      }
+
+      await reload()
+      setTopicDiff(null)
+      setTopicBusy(false)
+    }
+
+    return (
+      <div className="plugin-page">
+        <h1>{t('plugin.learn.topicsTitle')}</h1>
+        <p className="plugin-page__lead">{t('plugin.learn.topicsLead')}</p>
+
+        <button
+          type="button"
+          className="plugin-button"
+          onClick={() => {
+            void scan().then(({ topics: fresh, storedTopics }) =>
+              setTopicDiff(diffTopics(fresh, storedTopics)),
+            )
+          }}
+        >
+          {t('plugin.learn.scan')}
+        </button>
+
+        {topicDiff && topicDiff.added.length === 0 && topicDiff.changed.length === 0 && (
+          <p className="plugin-page__meta">{t('plugin.learn.topicsClean', { n: topicDiff.unchanged })}</p>
+        )}
+
+        {topicDiff && topicDiff.added.length > 0 && (
+          <section className="topicgroup">
+            <h2 className="plugin-subtitle">{t('plugin.learn.topicsNew', { n: topicDiff.added.length })}</h2>
+            <ul className="topiclist">
+              {topicDiff.added.map((topic) => (
+                <li key={topic.key} className="topiclist__item">
+                  <span className="topiclist__path">{topic.path.join(' / ')}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {topicDiff && topicDiff.changed.length > 0 && (
+          <section className="topicgroup">
+            <h2 className="plugin-subtitle">
+              {t('plugin.learn.topicsChanged', { n: topicDiff.changed.length })}
+            </h2>
+            <ul className="topiclist">
+              {topicDiff.changed.map((change) => (
+                <li key={change.topic.key} className="topiclist__item">
+                  <span className="topiclist__path">{change.previous.path.join(' / ')}</span>
+                  <span className="topiclist__arrow">→</span>
+                  <span className="topiclist__path">{change.topic.path.join(' / ')}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {topicDiff && selected.length > 0 && (
+          <div className="plugin-toolbar">
+            <button
+              type="button"
+              className="plugin-button plugin-button--primary"
+              disabled={topicBusy}
+              onClick={() => void accept()}
+            >
+              {t('plugin.learn.acceptTopics', { n: selected.length })}
+            </button>
+          </div>
+        )}
       </div>
     )
   }

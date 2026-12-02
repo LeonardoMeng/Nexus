@@ -465,3 +465,69 @@ buildTopics([{ relPath, title, headings }]): Topic[]
 | `learn-topics-test.mjs` | Topic：层级回退、slug、去重、跨页同名 |
 
 共 **32 条**断言，全部直接跑 `.ts`。
+
+
+---
+
+# v0.5 · Topic 入库与变更检测（已实现）
+
+## 原则
+
+**扫描 ≠ 入库。** 扫描只是把笔记里现在的标题读出来，和已入库的主题比对，**只把差异给用户看**：
+
+| 情况 | 界面 |
+|---|---|
+| 已入库且没变 | **不显示** |
+| 笔记里新增的标题 | 「N 个新主题」列出完整路径 |
+| 已入库但层级变了 | 「N 个主题换了位置」显示 `旧路径 → 新路径` |
+| 全部一致 | `Nothing to import — N topic(s) already up to date.` |
+
+用户点「Import N topic(s)」才写入。
+
+## 主题的身份
+
+```ts
+key = pageRel + '#' + 标题文本.toLowerCase()   // 稳定身份
+id  = 标题路径的 slug                          // 显示/引用用，会随位置变化
+```
+
+- **key 不变 → 同一个主题**，所以"被移动到另一个标题下"是 `changed` 而不是 `added`
+- **id 变了 → 引用它的知识点要跟着改**
+
+## 接受变更时做的事
+
+1. 写入 `topics.json`（新主题 + 更新旧主题的 id/path）
+2. **重定向知识点**：`retargetPoints()` 把 `point.topics` 里旧 id 改成新 id，并返回受影响的数量
+3. 重新加载界面
+
+```
+AI / Transformer / Attention   →   AI / Attention
+AI / Transformer               →   AI / Attention / Transformer
+```
+
+## 存储
+
+```
+~/.nexus/plugins/learn/
+├── topics.json     { version, topics: StoredTopic[] }
+├── points.json
+├── reviews.jsonl
+└── settings.json
+```
+
+`StoredTopic` 记 `key / id / path / level / pageRel / importedAt`——**importedAt 让你知道上次同步是什么时候**。
+
+## 测试
+
+`learn-topics-test.mjs` 新增 8 条：
+
+```
+✓ 首次扫描全部是新主题
+✓ 已入库的不再显示
+✓ 层级变化被识别为 changed
+✓ 同页同标题的 key 稳定
+✓ 移动后知识点跟着改指向
+✓ 记录了受影响的点数
+```
+
+合计 **40 条**断言（调度 8 + 数据 15 + 主题 17）。
