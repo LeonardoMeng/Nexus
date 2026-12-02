@@ -401,8 +401,11 @@ export const useApp = create<AppState>((set, get) => ({
     const rememberedActive = restoreTabs().active
     set({ tabs: restored })
 
+    // The remembered page may belong to another workspace (or have been
+    // deleted); landing on it left the window blank.
+    const rememberedStart = startPage && existing.has(startPage) ? startPage : null
     const target =
-      startPage ??
+      rememberedStart ??
       (rememberedActive && existing.has(rememberedActive) ? rememberedActive : null) ??
       restored[0] ??
       firstNote(pages)?.relPath ??
@@ -428,7 +431,17 @@ export const useApp = create<AppState>((set, get) => ({
       : activeRel && tabs.includes(activeRel)
         ? tabs.map((tab) => (tab === activeRel ? relPath : tab))
         : [relPath]
-    await loadPage(set, get, relPath, nextTabs)
+    try {
+      await loadPage(set, get, relPath, nextTabs)
+    } catch {
+      // The file vanished between the scan and the read (deleted outside the
+      // app, or a stale remembered path). Land on something real instead of
+      // leaving an empty window.
+      await get().refresh()
+      const fallback = firstNote(get().pages)?.relPath
+      if (fallback && fallback !== relPath) await get().openPage(fallback)
+      else set({ activeRel: null, doc: null })
+    }
   },
 
   openInNewTab: async (relPath) => {

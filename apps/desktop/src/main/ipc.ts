@@ -24,6 +24,14 @@ import {
 } from './workspace'
 import { loadState, saveState } from './state'
 import { gitCommit, gitInit, gitPull, gitPush, gitSetRemote, gitStatus } from './git'
+
+/** The page this workspace was last on, falling back to the legacy global key. */
+function rememberedPage(workspace: { root: string } | null): string | null {
+  const state = loadState()
+  const root = workspace?.root
+  if (root && state.lastPageByRoot?.[root]) return state.lastPageByRoot[root]
+  return state.lastPage ?? null
+}
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
@@ -135,7 +143,7 @@ export function registerIpc(): void {
     return {
       workspace: current,
       pages: current ? await scanWorkspace() : [],
-      startPage: process.env['NL_START_PAGE'] ?? loadState().lastPage ?? null,
+      startPage: process.env['NL_START_PAGE'] ?? rememberedPage(current),
     }
   })
 
@@ -219,6 +227,12 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('app:remember-page', (_event, relPath: string | null) => {
-    saveState({ lastPage: relPath ?? undefined })
+    const root = currentWorkspace()?.root
+    saveState({
+      lastPage: relPath ?? undefined,
+      ...(root && relPath
+        ? { lastPageByRoot: { ...(loadState().lastPageByRoot ?? {}), [root]: relPath } }
+        : {}),
+    })
   })
 }

@@ -5,6 +5,9 @@ import { dirname, join } from 'node:path'
 export interface AppState {
   lastWorkspace?: string
   lastPage?: string
+  /** Last page per workspace root, so switching workspaces does not land on a
+   * page that belongs to another workspace. */
+  lastPageByRoot?: Record<string, string>
   windowBounds?: { width: number; height: number }
 }
 
