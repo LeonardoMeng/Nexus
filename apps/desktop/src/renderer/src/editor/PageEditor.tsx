@@ -124,6 +124,12 @@ export function PageEditor({
       editorProps: {
         attributes: { class: 'doc__body nb-editor', spellcheck: 'true' },
         handleClick: (_view, _pos, event) => {
+          const pageLink = (event.target as HTMLElement | null)?.closest?.('[data-page-link]')
+          const pagePath = pageLink?.getAttribute('data-rel-path')
+          if (pagePath) {
+            void useApp.getState().openPage(decodeURIComponent(pagePath).replace(/^\.\//, ''))
+            return true
+          }
           const anchor = (event.target as HTMLElement | null)?.closest?.('a')
           const href = anchor?.getAttribute('href') ?? ''
           if (!href || /^[a-z]+:/i.test(href) || !href.endsWith('.md')) return false

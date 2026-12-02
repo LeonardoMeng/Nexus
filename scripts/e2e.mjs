@@ -694,7 +694,10 @@ try {
   check('斜杠菜单里有页面块', (await page.locator('.slash__name').allTextContents()).includes('Page'))
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1400)
-  check('创建了子页面并插入链接', (await page.locator('.nb-editor a[href$=".md"]').count()) === 1)
+  check(
+    '创建了子页面并插入页面链接原子',
+    (await page.locator('.nb-editor [data-page-link]').count()) === 1,
+  )
 
   const parentRow = page.locator('.treerow', { hasText: '父页面' }).first()
   const rowIndent = await parentRow.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))
@@ -736,8 +739,8 @@ try {
     (await page.locator('.treerow[data-relpath="父页面/Untitled.md"]').count()) === 0,
   )
 
-  // Opening the subpage happens from the document link.
-  await page.locator('.nb-editor a[href$=".md"]').first().click()
+  // Opening the subpage happens from the page-link atom.
+  await page.locator('.nb-editor [data-page-link]').first().click()
   await page.waitForFunction(
     () => document.querySelector('.doc__title')?.textContent === 'Untitled',
     undefined,

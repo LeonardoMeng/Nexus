@@ -254,14 +254,7 @@ const SLASH_ITEMS: SlashItem[] = [
           .insertContent({
             type: 'heading',
             attrs: { level: 2 },
-            content: [
-              { type: 'text', text: `${node.icon ?? '📄'} ` },
-              {
-                type: 'text',
-                text: node.title,
-                marks: [{ type: 'link', attrs: { href: node.relPath, target: '_blank' } }],
-              },
-            ],
+            content: [{ type: 'pageLink', attrs: { relPath: node.relPath, title: node.title } }],
           })
           .run()
       })()

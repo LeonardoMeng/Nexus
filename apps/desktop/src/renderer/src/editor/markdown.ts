@@ -21,6 +21,23 @@ export function markdownToHtml(markdown: string): string {
 
   const parsed = new DOMParser().parseFromString(html, 'text/html')
 
+  // `## 📄 [Title](Page.md)` becomes a single inline atom, so the title can no
+  // longer be half-edited into a broken link.
+  for (const heading of Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,h5,h6'))) {
+    const first = heading.firstChild
+    const link = heading.querySelector('a')
+    if (!first || !link || first.nodeType !== Node.TEXT_NODE) continue
+    if ((first.textContent ?? '').trim() !== '📄') continue
+    const href = link.getAttribute('href') ?? ''
+    if (!href.toLowerCase().endsWith('.md')) continue
+    const span = parsed.createElement('span')
+    span.setAttribute('data-page-link', '')
+    span.setAttribute('data-rel-path', href)
+    span.setAttribute('data-title', link.textContent ?? '')
+    heading.replaceChild(span, first)
+    link.remove()
+  }
+
   // `<!-- ^id -->` belongs to the block before it; `<!-- @id -->` marks the
   // block after it as an annotation anchored to that id.
   for (const node of Array.from(parsed.body.childNodes)) {
@@ -155,6 +172,11 @@ function inlineToMarkdown(nodes: JSONContent[] | undefined): string {
         return node.marks?.length ? applyMarks(text, node.marks) : text
       }
       if (node.type === 'hardBreak') return '  \n'
+      if (node.type === 'pageLink') {
+        const href = String(node.attrs?.relPath ?? '')
+        const destination = /[\s()<>]/.test(href) ? `<${href}>` : href
+        return `📄 [${String(node.attrs?.title ?? '')}](${destination})`
+      }
       if (node.type === 'inlineMath') return `$${String(node.attrs?.latex ?? '')}$`
       if (node.type === 'image') {
         return `![${String(node.attrs?.alt ?? '')}](${String(node.attrs?.src ?? '')})`

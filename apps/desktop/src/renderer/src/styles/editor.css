@@ -1,0 +1,19 @@
+
+/* Sub-page link atoms: same look as the old heading links. */
+.nb-pagelink-node {
+  color: var(--nb-color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--nb-color-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.nb-pagelink-node:hover {
+  text-decoration-color: var(--nb-color-text-muted);
+}
+
+.nb-pagelink-node.ProseMirror-selectednode {
+  background: var(--nb-color-active);
+  outline: none;
+}
