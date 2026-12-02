@@ -3196,3 +3196,111 @@ body.is-resizing {
   background: var(--nb-color-hover);
   color: var(--nb-color-text);
 }
+
+/* ---------- learn: review ---------- */
+
+.question {
+  margin: 8px 0 0;
+}
+
+.question__prompt {
+  margin: 0 0 14px;
+  font-size: var(--nb-h2-size);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--nb-color-text);
+}
+
+.question__input {
+  min-height: 150px;
+}
+
+.question__answer {
+  padding: 10px 12px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-field);
+  font-size: var(--nb-font-small);
+  line-height: 1.6;
+  color: var(--nb-color-text-muted);
+  white-space: pre-wrap;
+}
+
+.grade {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: var(--nb-radius-sm);
+  border-left: 3px solid var(--nb-color-border-strong);
+  background: var(--nb-color-field);
+}
+
+.grade__score {
+  font-size: var(--nb-font-medium);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--nb-color-text);
+}
+
+.grade__feedback {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.grade.is-good {
+  border-left-color: var(--nb-color-success, var(--nb-color-border-strong));
+}
+
+.report {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report__item {
+  padding: 12px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-field);
+}
+
+.report__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report__name {
+  font-weight: 600;
+  color: var(--nb-color-text);
+}
+
+.report__score {
+  font-variant-numeric: tabular-nums;
+  color: var(--nb-color-text-muted);
+}
+
+.report__answer {
+  margin: 6px 0;
+  font-size: var(--nb-font-small);
+  line-height: 1.5;
+  color: var(--nb-color-text-muted);
+  white-space: pre-wrap;
+}
+
+.report__feedback {
+  margin: 0 0 8px;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.report__bookmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}

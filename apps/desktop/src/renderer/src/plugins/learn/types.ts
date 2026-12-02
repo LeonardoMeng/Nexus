@@ -19,6 +19,8 @@ export interface Point {
   reviews: number
   lastReviewedAt: string | null
   dueAt: string | null
+  /** In the mistake book — the learner's choice, not the grader's. */
+  bookmarked?: boolean
 }
 
 /** A topic that has been imported into the plugin. */

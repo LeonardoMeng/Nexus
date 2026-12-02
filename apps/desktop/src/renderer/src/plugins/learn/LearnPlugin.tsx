@@ -7,13 +7,14 @@ import { useLearn } from './useLearn.ts'
 import { PointsTable } from './PointsTable'
 import { TopicsPanel } from './TopicsPanel'
 import { PointDialog, TopicDialog } from './Dialogs'
+import { ReviewPanel } from './ReviewPanel'
 import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, topics, storedTopics, reload } = useLearn(api)
+  const { store, points, topics, storedTopics, settings, reload } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
-  const [practiceTopic, setPracticeTopic] = useState<string | null>(null)
+  const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
   const [pointDialog, setPointDialog] = useState(false)
   const [topicDialog, setTopicDialog] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -106,7 +107,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
           void store.removeTopic(topic.key).then(reload)
         }}
         onPractice={(key) => {
-          setPracticeTopic(key)
+          setPracticeTopicId(storedTopics.find((topic) => topic.key === key)?.id ?? null)
           setScreen('review')
         }}
         onImport={async (nextPoints, nextTopics) => {
@@ -153,16 +154,17 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   }
 
   return (
-    <div className="plugin-page">
-      <h1>{t('plugin.learn.review')}</h1>
-      <p className="plugin-page__lead">{t('plugin.learn.reviewLead')}</p>
-      <p className="plugin-page__meta">
-        {practiceTopic
-          ? t('plugin.learn.practiceScope', { topic: practiceTopic })
-          : t('plugin.learn.reviewPending', {
-              n: points.filter((point) => point.reviews === 0).length,
-            })}
-      </p>
-    </div>
+    <ReviewPanel
+      points={points}
+      topics={storedTopics}
+      scope={practiceTopicId}
+      limit={settings?.dailyLimit ?? 20}
+      onFinished={async (updated, logs) => {
+        if (updated.length > 0) await store.upsert(updated)
+        for (const entry of logs) await store.log(entry)
+        await reload()
+      }}
+    />
+
   )
 }

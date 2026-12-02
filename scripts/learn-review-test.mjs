@@ -1,0 +1,66 @@
+import { gradeAnswer, terms } from '../apps/desktop/src/renderer/src/plugins/learn/grade.ts'
+import { pickQueue, applyAnswer } from '../apps/desktop/src/renderer/src/plugins/learn/session.ts'
+
+const checks = []
+const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
+const now = Date.parse('2026-12-02T00:00:00Z')
+
+const point = (id, extra = {}) => ({
+  id,
+  name: id,
+  aliases: [],
+  statement: 'computes attention weights using query key value vectors',
+  topics: ['ai/attention'],
+  createdAt: '',
+  mastery: 0,
+  reviews: 0,
+  lastReviewedAt: null,
+  dueAt: null,
+  ...extra,
+})
+
+// ---- grading -------------------------------------------------------------
+const full = gradeAnswer(
+  'It computes attention weights using query, key and value vectors',
+  'computes attention weights using query key value vectors',
+)
+chk('完整回答得满分', full.score === 5, String(full.score))
+
+const partial = gradeAnswer('it computes weights', 'computes attention weights using query key value vectors')
+chk('部分回答得分更低', partial.score > 0 && partial.score < 5, String(partial.score))
+chk('缺失项被列出', partial.missing.length > 0, partial.missing.join(','))
+
+const wrong = gradeAnswer('完全无关的答案', 'computes attention weights using query key value vectors')
+chk('无关回答得 0 分', wrong.score === 0, String(wrong.score))
+chk('空回答得 0 分', gradeAnswer('', 'computes attention weights').score === 0)
+
+chk('忽略停用词', !terms('the of and').includes('the'))
+chk('中文按词组切分', terms('用 QKV 计算相关性').includes('计算相关性'))
+
+// ---- queue ---------------------------------------------------------------
+const points = [
+  point('a', { mastery: 0, reviews: 0 }),
+  point('b', { mastery: 1, reviews: 5, lastReviewedAt: new Date(now).toISOString() }),
+  point('c', { topics: ['python/basics'] }),
+  point('d', { statement: '   ' }),
+]
+const queue = pickQueue(points, { scope: null, limit: 10, now })
+chk('空断言不入队', !queue.some((p) => p.id === 'd'))
+chk('新题排在已掌握之前', queue[0].id === 'a', queue.map((p) => p.id).join(','))
+chk('按上限截断', pickQueue(points, { scope: null, limit: 1, now }).length === 1)
+
+const scoped = pickQueue(points, { scope: 'ai', limit: 10, now })
+chk('范围过滤生效', scoped.every((p) => p.topics.some((t) => t.startsWith('ai'))), scoped.map((p) => p.id).join(','))
+chk('范围不包含其它主题', !scoped.some((p) => p.id === 'c'))
+
+// ---- applying an answer --------------------------------------------------
+const before = point('x')
+const after = applyAnswer(before, 5, now)
+chk('答对提升掌握度', after.mastery === 0.3, String(after.mastery))
+chk('复习次数加一', after.reviews === 1)
+chk('排定下次时间', typeof after.dueAt === 'string' && Date.parse(after.dueAt) > now)
+chk('原对象未被修改', before.mastery === 0 && before.reviews === 0)
+
+for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
+console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')
+process.exit(checks.every(([, ok]) => ok) ? 0 : 1)
