@@ -24,6 +24,8 @@ export const zh = {
   'sidebar.more': '更多',
   'sidebar.calendarSoon': '日历视图即将支持',
 
+  'tree.newPage': '新建页面',
+  'tree.newFolder': '新建文件夹',
   'tree.newSubpage': '新建子页面',
   'tree.deletePage': '删除页面',
   'tree.expand': '展开',

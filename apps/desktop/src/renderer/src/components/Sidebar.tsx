@@ -12,7 +12,7 @@ import { PageTree } from './PageTree'
 import { ChatPanel } from './ChatPanel'
 import { useApp } from '../store'
 import { useT } from '../i18n'
-import { NexusMark } from './Icons'
+import { FolderIcon, NexusMark, PlusIcon } from './Icons'
 import { PLUGINS } from '../plugins/registry'
 
 export function Sidebar({ width }: { width: number }): JSX.Element {
@@ -25,6 +25,14 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
   const pluginScreen = useApp((state) => state.pluginScreen)
   const openPlugin = useApp((state) => state.openPlugin)
   const setPluginScreen = useApp((state) => state.setPluginScreen)
+  const createPage = useApp((state) => state.createPage)
+  const createFolder = useApp((state) => state.createFolder)
+
+  /** The two "+" buttons above the tree create at the workspace root. */
+  const createFolderRoot = async (kind: 'page' | 'folder'): Promise<void> => {
+    if (kind === 'folder') await createFolder(null, 'New folder')
+    else await createPage(null)
+  }
   const t = useT()
 
   const plugin = PLUGINS.find((entry) => entry.id === activePlugin) ?? null
@@ -116,7 +124,25 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
         {!plugin && navSection === 'home' && (
           <>
             <div className="sidebar__section" title={workspaceName}>
-              {t('sidebar.private')}
+              <span>{t('sidebar.private')}</span>
+              <span className="sidebar__section-actions">
+                <button
+                  type="button"
+                  className="iconbtn iconbtn--sm"
+                  title={t('tree.newPage')}
+                  onClick={() => void createFolderRoot('page')}
+                >
+                  <PlusIcon size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="iconbtn iconbtn--sm"
+                  title={t('tree.newFolder')}
+                  onClick={() => void createFolderRoot('folder')}
+                >
+                  <FolderIcon size={14} />
+                </button>
+              </span>
             </div>
             <PageTree />
             {pages.length === 0 && (

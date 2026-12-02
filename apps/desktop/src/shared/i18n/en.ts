@@ -28,6 +28,8 @@ export const en = {
   'sidebar.calendarSoon': 'Calendar view is coming soon.',
 
   // ---- page tree --------------------------------------------------------
+  'tree.newPage': 'New page',
+  'tree.newFolder': 'New folder',
   'tree.newSubpage': 'New subpage',
   'tree.deletePage': 'Delete page',
   'tree.expand': 'Expand',

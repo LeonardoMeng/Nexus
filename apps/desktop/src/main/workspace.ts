@@ -356,6 +356,44 @@ export async function createPage(
  * A note becomes a folder page on demand (`X.md` → `X/_index.md`), because only
  * directories can hold children — that is the one structural rule of this format.
  */
+/**
+ * Create a folder from the tree. Every folder carries an `_index.md`, so it
+ * behaves exactly like a folder that grew out of a page: it can be opened,
+ * renamed and receive sub-pages.
+ */
+export async function createFolder(
+  parentRelPath: string | null,
+  title: string,
+): Promise<PageNode> {
+  const parentRel = (parentRelPath ?? '').replace(/(^|\/)_index\.md$/, '')
+  const parentAbs = parentRel ? resolveInside(parentRel) : requireRoot()
+  await fs.mkdir(parentAbs, { recursive: true })
+
+  // Folders carry no extension; the index file inside them does.
+  const name = uniqueName(parentAbs, slugify(title || 'Untitled'), '')
+  const dirAbs = join(parentAbs, name)
+  await fs.mkdir(dirAbs, { recursive: true })
+
+  const now = new Date().toISOString()
+  const orders = await siblingOrders(parentAbs)
+  const order = orderBetween(orders.at(-1), undefined)
+  await atomicWrite(
+    join(dirAbs, FOLDER_INDEX),
+    serializeDocument({ title: title || 'Untitled', created: now, updated: now, order }, ''),
+  )
+
+  invalidateCache()
+  const relPath = parentRel ? `${parentRel}/${name}` : name
+  return {
+    relPath,
+    title: title || 'Untitled',
+    type: 'folder',
+    order,
+    mtime: Date.now(),
+    children: [],
+  }
+}
+
 export async function createChildPage(
   parentRelPath: string,
   title: string,

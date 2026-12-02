@@ -1345,6 +1345,24 @@ try {
     `${learnTopics.topics.length} topics`,
   )
 
+  // Back home: the sidebar header can create a folder.
+  await page.locator('.quicknav__item').first().click()
+  await page.waitForTimeout(500)
+  const rowsBeforeFolder = await page.locator('.treerow').count()
+  await page.locator('.sidebar__section').hover()
+  await page.waitForTimeout(200)
+  await page.locator('.sidebar__section-actions button').nth(1).click()
+  await page.waitForTimeout(900)
+  check(
+    '新建文件夹出现在树里',
+    (await page.locator('.treerow').count()) === rowsBeforeFolder + 1,
+  )
+  const folderEntries = await readdir(path.join(workDir, 'New folder')).catch(() => [])
+  check('文件夹里有 _index.md', folderEntries.includes('_index.md'), folderEntries.join(','))
+
+  await page.locator('.quicknav__item').last().click()
+  await page.waitForTimeout(500)
+
   // Dashboard: numbers respond to the selected topic.
   await page.locator('.pluginmenu__item', { hasText: 'Dashboard' }).click()
   await page.waitForTimeout(700)

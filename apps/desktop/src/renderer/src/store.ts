@@ -234,6 +234,7 @@ interface AppState {
   closeTab: (relPath: string) => Promise<void>
   createSubpage: (parentRelPath: string) => Promise<void>
   createChildPage: (parentRelPath: string, title: string) => Promise<PageNode | null>
+  createFolder: (parentRelPath: string | null, title: string) => Promise<void>
   renamePage: (relPath: string, title: string) => Promise<void>
   trashPage: (relPath: string) => Promise<void>
   movePage: (relPath: string, parentRelPath: string | null, index: number) => Promise<void>
@@ -479,6 +480,14 @@ export const useApp = create<AppState>((set, get) => ({
     await get().refresh()
     set({ expanded: { ...get().expanded, [nextParent]: true } })
     return node
+  },
+
+  createFolder: async (parentRelPath, title) => {
+    const node = await window.api.pages.createFolder(parentRelPath, title)
+    if (parentRelPath) set({ expanded: { ...get().expanded, [parentRelPath]: true } })
+    get().invalidateDerived()
+    await get().refresh()
+    set({ expanded: { ...get().expanded, [node.relPath]: true } })
   },
 
   createSubpage: async (parentRelPath) => {

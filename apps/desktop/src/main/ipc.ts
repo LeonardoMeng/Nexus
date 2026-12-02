@@ -4,6 +4,7 @@ import { importImage, saveImage } from './assets'
 import { startWatching, stopWatching } from './watcher'
 import {
   createChildPage,
+  createFolder,
   createPage,
   currentWorkspace,
   initWorkspace,
@@ -158,6 +159,10 @@ export function registerIpc(): void {
 
   ipcMain.handle('page:create-child', async (_event, parentRel: string, title: string) =>
     createChildPage(parentRel, title),
+  )
+
+  ipcMain.handle('page:create-folder', async (_event, parentRel: string | null, title: string) =>
+    createFolder(parentRel, title),
   )
 
   ipcMain.handle('page:rename', async (_event, relPath: string, title: string) =>

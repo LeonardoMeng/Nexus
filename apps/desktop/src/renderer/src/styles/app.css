@@ -3513,3 +3513,22 @@ body.is-resizing {
   color: var(--nb-color-text-faint);
   font-variant-numeric: tabular-nums;
 }
+
+/* Section header with its own actions (new page / new folder). */
+.sidebar__section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar__section-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+}
+
+.sidebar__section:hover .sidebar__section-actions {
+  opacity: 1;
+}

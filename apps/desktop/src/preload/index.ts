@@ -35,6 +35,8 @@ const api: DesktopApi = {
     structure: (relPath) => ipcRenderer.invoke('page:structure', relPath),
     save: (relPath, document) => ipcRenderer.invoke('page:save', relPath, document),
     create: (parentRelPath, title) => ipcRenderer.invoke('page:create', parentRelPath, title),
+    createFolder: (parentRelPath, title) =>
+      ipcRenderer.invoke('page:create-folder', parentRelPath, title),
     createChild: (parentRelPath, title) => ipcRenderer.invoke('page:create-child', parentRelPath, title),
     rename: (relPath, title) => ipcRenderer.invoke('page:rename', relPath, title),
     trash: (relPath) => ipcRenderer.invoke('page:trash', relPath),

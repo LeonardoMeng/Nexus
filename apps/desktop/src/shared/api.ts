@@ -68,6 +68,7 @@ export interface DesktopApi {
     save(relPath: string, document: { frontmatter: PageFrontmatter; markdown: string }): Promise<{ mtime: number }>
     create(parentRelPath: string | null, title: string): Promise<PageNode>
     createChild(parentRelPath: string, title: string): Promise<{ node: PageNode; parentRelPath: string }>
+    createFolder(parentRelPath: string | null, title: string): Promise<PageNode>
     rename(relPath: string, title: string): Promise<{ relPath: string }>
     trash(relPath: string): Promise<void>
     move(relPath: string, newParentRelPath: string | null, index: number): Promise<void>

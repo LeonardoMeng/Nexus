@@ -360,3 +360,12 @@ export function FilterIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+/** Folder outline — the sidebar's "new folder" action. */
+export function FolderIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} strokeWidth={1.1}>
+      <path d="M2 4.3c0-.6.4-1 1-1h3l1.3 1.4H13c.6 0 1 .4 1 1v5.8c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z" />
+    </svg>
+  )
+}
