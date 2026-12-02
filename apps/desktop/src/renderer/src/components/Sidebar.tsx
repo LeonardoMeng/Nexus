@@ -51,7 +51,9 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
 
       <nav className="quicknav">
         {navItems.map((item) => {
-          const active = navSection === item.id
+          // A plugin takes over the sidebar, so built-in modes only light up
+          // when no plugin is open — otherwise two entries stay expanded.
+          const active = !plugin && navSection === item.id
           return (
             <button
               key={item.id}
