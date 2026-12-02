@@ -13,6 +13,7 @@ import { ChatPanel } from './ChatPanel'
 import { useApp } from '../store'
 import { useT } from '../i18n'
 import { NexusMark } from './Icons'
+import { PLUGINS } from '../plugins/registry'
 
 export function Sidebar({ width }: { width: number }): JSX.Element {
   const openPalette = useApp((state) => state.openPalette)
@@ -20,7 +21,13 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
   const workspaceName = useApp((state) => state.workspaceName)
   const navSection = useApp((state) => state.navSection)
   const setNavSection = useApp((state) => state.setNavSection)
+  const activePlugin = useApp((state) => state.activePlugin)
+  const pluginScreen = useApp((state) => state.pluginScreen)
+  const openPlugin = useApp((state) => state.openPlugin)
+  const setPluginScreen = useApp((state) => state.setPluginScreen)
   const t = useT()
+
+  const plugin = PLUGINS.find((entry) => entry.id === activePlugin) ?? null
 
   const navItems = [
     { id: 'home' as const, label: t('sidebar.home'), icon: <HomeIcon size={15} /> },
@@ -59,10 +66,42 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
             </button>
           )
         })}
+
+        {PLUGINS.map((entry) => {
+          const active = entry.id === activePlugin
+          return (
+            <button
+              key={entry.id}
+              className={`quicknav__item${active ? ' is-active' : ''}`}
+              type="button"
+              title={t(entry.titleKey)}
+              aria-pressed={active}
+              onClick={() => openPlugin(entry.id, entry.screens[0]?.id)}
+            >
+              {entry.icon}
+              {active && <span>{t(entry.titleKey)}</span>}
+            </button>
+          )
+        })}
       </nav>
 
-      <div className="sidebar__panel" key={navSection}>
-        {navSection === 'home' && (
+      <div className="sidebar__panel" key={plugin ? `plugin-${plugin.id}` : navSection}>
+        {plugin && (
+          <nav className="pluginmenu">
+            {plugin.screens.map((screen) => (
+              <button
+                key={screen.id}
+                type="button"
+                className={`pluginmenu__item${screen.id === pluginScreen ? ' is-active' : ''}`}
+                onClick={() => setPluginScreen(screen.id)}
+              >
+                {t(screen.titleKey)}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {!plugin && navSection === 'home' && (
           <>
             <div className="sidebar__section" title={workspaceName}>
               {t('sidebar.private')}
@@ -74,9 +113,11 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
           </>
         )}
 
-        {navSection === 'chat' && <ChatPanel />}
+        {!plugin && navSection === 'chat' && <ChatPanel />}
 
-        {navSection === 'calendar' && <div className="sidebar__hint">日历视图即将支持</div>}
+        {!plugin && navSection === 'calendar' && (
+          <div className="sidebar__hint">{t('sidebar.calendarSoon')}</div>
+        )}
       </div>
 
         <div className="sidebar__footer">

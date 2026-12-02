@@ -80,6 +80,20 @@ export const en = {
   'rail.resizeRail': 'Resize panel',
   'menu.rightRail': 'Right panel',
 
+  // ---- plugins ----------------------------------------------------------
+  'plugin.learn.title': 'Learn',
+  'plugin.learn.review': 'Review',
+  'plugin.learn.reviewLead': 'Answer in your own words; the model grades the answer.',
+  'plugin.learn.points': 'Knowledge points',
+  'plugin.learn.pointsLead': 'Concepts extracted from your notes. Import JSON to add more.',
+  'plugin.learn.empty': 'No knowledge points yet.',
+  'plugin.learn.settings': 'Settings',
+  'plugin.learn.settingsLead': 'Model and review options.',
+  'plugin.learn.smokeTest': 'Check storage',
+  'plugin.learn.pages': 'Pages in workspace',
+  'plugin.learn.files': 'Plugin files',
+  'plugin.learn.menu': 'Learn',
+
   // ---- right-rail panels ------------------------------------------------
   'panel.annotations.title': 'Annotations',
   'panel.annotations.empty': 'No annotations on this page yet. Select a block and press ⌘⇧M.',

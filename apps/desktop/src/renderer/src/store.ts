@@ -217,6 +217,9 @@ interface AppState {
   focusTitle: boolean
   tabs: string[]
   navSection: 'home' | 'chat' | 'calendar'
+  /** Active plugin in the main area (null = the page editor). */
+  activePlugin: string | null
+  pluginScreen: string
   textPreset: TextPresetId
   locale: Locale
   dragging: string | null
@@ -252,6 +255,9 @@ interface AppState {
   setRailTab: (id: string) => void
   toggleOutlineLevel: (level: number) => void
   setNavSection: (section: 'home' | 'chat' | 'calendar') => void
+  openPlugin: (id: string, screen?: string) => void
+  closePlugin: () => void
+  setPluginScreen: (screen: string) => void
   setTextPreset: (preset: TextPresetId) => void
   setLocale: (locale: Locale) => void
   setSettingsOpen: (open: boolean) => void
@@ -354,6 +360,8 @@ export const useApp = create<AppState>((set, get) => ({
   focusTitle: false,
   tabs: restoreTabs().tabs,
   navSection: 'home',
+  activePlugin: null,
+  pluginScreen: 'review',
   textPreset: resolveInitialPreset(),
   locale: initialLocale(),
   dragging: null,
@@ -605,7 +613,14 @@ export const useApp = create<AppState>((set, get) => ({
     }
   },
 
-  setNavSection: (section) => set({ navSection: section }),
+  setNavSection: (section) => set({ navSection: section, activePlugin: null }),
+
+  openPlugin: (id, screen) =>
+    set((state) => ({ activePlugin: id, pluginScreen: screen ?? state.pluginScreen })),
+
+  closePlugin: () => set({ activePlugin: null }),
+
+  setPluginScreen: (screen) => set({ pluginScreen: screen }),
 
   setLocale: (locale) => {
     try {

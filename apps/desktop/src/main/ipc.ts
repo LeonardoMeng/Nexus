@@ -24,6 +24,9 @@ import { loadState, saveState } from './state'
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
+import { app } from 'electron'
+import { join } from 'node:path'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 export interface Bootstrap {
   workspace: { root: string; name: string } | null
@@ -69,6 +72,38 @@ export function registerIpc(): void {
   ipcMain.handle('app:set-keymap', (_event, keymap: Keymap) => {
     currentKeymap = { ...defaultKeymap(), ...keymap }
     rebuildMenu()
+  })
+
+  /**
+   * Plugin storage lives outside the workspace: it belongs to the person, not
+   * to a particular set of notes, so switching workspaces keeps it.
+   */
+  const pluginDir = async (pluginId: string): Promise<string> => {
+    if (!/^[a-z0-9][a-z0-9-]*$/i.test(pluginId)) throw new Error('invalid plugin id')
+    // Test/automation runs point this at a temp folder; normally it follows the
+    // person across workspaces.
+    const base = process.env.NL_PLUGIN_ROOT ?? join(app.getPath('home'), '.nexus', 'plugins')
+    const dir = join(base, pluginId)
+    await mkdir(dir, { recursive: true })
+    return dir
+  }
+
+  const pluginFile = async (pluginId: string, file: string): Promise<string> => {
+    if (!/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('invalid file name')
+    return join(await pluginDir(pluginId), file)
+  }
+
+  ipcMain.handle('plugin:list', async (_event, pluginId: string) => {
+    const entries = await readdir(await pluginDir(pluginId)).catch(() => [])
+    return entries.filter((name) => !name.startsWith('.'))
+  })
+
+  ipcMain.handle('plugin:read', async (_event, pluginId: string, file: string) => {
+    return readFile(await pluginFile(pluginId, file), 'utf8').catch(() => null)
+  })
+
+  ipcMain.handle('plugin:write', async (_event, pluginId: string, file: string, contents: string) => {
+    await writeFile(await pluginFile(pluginId, file), contents, 'utf8')
   })
 
   ipcMain.handle('app:set-locale', (_event, locale: Locale) => {

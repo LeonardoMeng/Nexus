@@ -6,6 +6,7 @@ import { applyStylePreset, getCurrentEditor, insertAnnotationAtCursor } from './
 import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { MainPane } from './components/MainPane'
+import { PluginSurface } from './components/PluginSurface'
 import { RightRail } from './components/RightRail'
 import { Splitter } from './components/Splitter'
 import { SearchPalette } from './components/SearchPalette'
@@ -62,6 +63,8 @@ function runCommand(id: string): void {
 export function App(): JSX.Element {
   const boot = useApp((state) => state.boot)
   const sidebarOpen = useApp((state) => state.sidebarOpen)
+  const activePlugin = useApp((state) => state.activePlugin)
+  const pluginScreen = useApp((state) => state.pluginScreen)
   const sidebarWidth = useApp((state) => state.sidebarWidth)
   const railOpen = useApp((state) => state.railOpen)
   const railWidth = useApp((state) => state.railWidth)
@@ -155,7 +158,11 @@ export function App(): JSX.Element {
             onReset={() => setSidebarWidth(240)}
           />
         )}
-        <MainPane />
+        {activePlugin ? (
+          <PluginSurface pluginId={activePlugin} screen={pluginScreen} />
+        ) : (
+          <MainPane />
+        )}
         {railOpen && (
           <Splitter
             value={railWidth}

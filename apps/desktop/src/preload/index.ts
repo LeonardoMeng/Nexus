@@ -50,6 +50,12 @@ const api: DesktopApi = {
     read: (relPath, id) => ipcRenderer.invoke('history:read', relPath, id),
     restore: (relPath, id) => ipcRenderer.invoke('history:restore', relPath, id),
   },
+  plugins: {
+    list: (pluginId) => ipcRenderer.invoke('plugin:list', pluginId),
+    read: (pluginId, file) => ipcRenderer.invoke('plugin:read', pluginId, file),
+    write: (pluginId, file, contents) =>
+      ipcRenderer.invoke('plugin:write', pluginId, file, contents),
+  },
   search: (query) => ipcRenderer.invoke('search:query', query),
   app: {
     rememberPage: (relPath) => ipcRenderer.invoke('app:remember-page', relPath),

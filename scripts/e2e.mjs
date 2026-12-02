@@ -36,6 +36,7 @@ await cp(path.join(root, 'fixtures', 'notes'), workDir, { recursive: true })
 const env = {
   ...process.env,
   NODE_ENV: 'production',
+  NL_PLUGIN_ROOT: path.join(root, '.cache', 'plugin-root'),
   NL_USER_DATA: path.join(root, '.cache', 'userdata-e2e-run'),
   NL_WORKSPACE: workDir,
   NL_START_PAGE: START,
@@ -1128,7 +1129,30 @@ try {
   console.error('\n未捕获错误:', error.message)
   await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
 } finally {
-  await app.close()
+    console.log('\n[27] 插件外壳')
+  await page.locator('.quicknav__item').last().click()
+  await page.waitForTimeout(500)
+  check('侧栏出现插件入口', (await page.locator('.quicknav__item').count()) === 4)
+  check(
+    '插件有自己的菜单',
+    (await page.locator('.pluginmenu__item').allTextContents()).length === 3,
+    (await page.locator('.pluginmenu__item').allTextContents()).join(','),
+  )
+  check('主区域渲染插件视图', (await page.locator('.plugin-page h1').count()) === 1)
+
+  await page.locator('.pluginmenu__item', { hasText: 'Settings' }).click()
+  await page.waitForTimeout(300)
+  await page.locator('.plugin-button').first().click()
+  await page.waitForTimeout(700)
+  const pluginRoot = path.join(root, '.cache', 'plugin-root', 'learn')
+  const pluginFiles = await readdir(pluginRoot).catch(() => [])
+  check('插件数据落在独立目录', pluginFiles.includes('smoke.json'), pluginFiles.join(','))
+
+  await page.locator('.quicknav__item').first().click()
+  await page.waitForTimeout(400)
+  check('切回首页恢复页面树', (await page.locator('.treerow').count()) >= 20)
+
+await app.close()
 }
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)

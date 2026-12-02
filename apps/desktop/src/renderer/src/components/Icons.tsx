@@ -341,3 +341,13 @@ export function PageLevelIcon({ level, size = 16 }: { level: number; size?: numb
     </svg>
   )
 }
+
+/** Open book — the study plugin's mark. */
+export function BookOpenIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} strokeWidth={1.1}>
+      <path d="M2.5 3.4h4.2c.8 0 1.3.5 1.3 1.2v8.1c0-.7-.5-1.2-1.3-1.2H2.5z" />
+      <path d="M13.5 3.4H9.3c-.8 0-1.3.5-1.3 1.2v8.1c0-.7.5-1.2 1.3-1.2h4.2z" />
+    </svg>
+  )
+}

@@ -83,6 +83,12 @@ export interface DesktopApi {
     read(relPath: string, id: string): Promise<string>
     restore(relPath: string, id: string): Promise<void>
   }
+  /** Per-plugin storage under `~/.nexus/plugins/<id>/`. */
+  plugins: {
+    list(pluginId: string): Promise<string[]>
+    read(pluginId: string, file: string): Promise<string | null>
+    write(pluginId: string, file: string, contents: string): Promise<void>
+  }
   search(query: string): Promise<SearchHit[]>
   app: {
     rememberPage(relPath: string | null): Promise<void>
