@@ -53,7 +53,11 @@ export async function gitStatus(): Promise<GitStatus> {
 
   const [branchOut, statusOut, logOut] = await Promise.all([
     run('git', ['status', '--porcelain=v2', '--branch'], { cwd, timeout: 8000 }).catch(() => ({ stdout: '' })),
-    run('git', ['status', '--porcelain'], { cwd, timeout: 8000 }).catch(() => ({ stdout: '' })),
+    // -z keeps paths unquoted: `git add` rejects the quoted form git prints
+    // for names containing spaces.
+    run('git', ['status', '--porcelain', '-z'], { cwd, timeout: 8000 }).catch(() => ({
+      stdout: '',
+    })),
     run('git', ['log', '-1', '--pretty=%s'], { cwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
   ])
 
@@ -75,9 +79,11 @@ export async function gitStatus(): Promise<GitStatus> {
   }
 
   const changes: GitFileChange[] = statusOut.stdout
-    .split('\n')
+    .split('\0')
     .filter(Boolean)
-    .map((line) => ({ status: line.slice(0, 2).trim(), path: line.slice(3) }))
+    .map((entry) => ({ status: entry.slice(0, 2).trim(), path: entry.slice(3) }))
+    // A rename entry carries the original path as the next NUL-separated token.
+    .filter((change) => change.path.length > 0)
 
   return {
     isRepo: true,
@@ -89,4 +95,44 @@ export async function gitStatus(): Promise<GitStatus> {
     changes,
     lastCommit: logOut.stdout.trim() || null,
   }
+}
+
+export interface GitResult {
+  ok: boolean
+  message: string
+}
+
+async function runGit(args: string[], timeout = 30000): Promise<GitResult> {
+  try {
+    const { stdout, stderr } = await run('git', args, { cwd: currentRoot(), timeout })
+    return { ok: true, message: (stdout || stderr || '').trim() }
+  } catch (error) {
+    const failure = error as { stderr?: string; stdout?: string; message?: string }
+    return {
+      ok: false,
+      message: (failure.stderr || failure.stdout || failure.message || 'git failed').trim(),
+    }
+  }
+}
+
+/**
+ * Commit the workspace (or a subset of paths).
+ *
+ * The app never stages on its own outside this call: a commit is something the
+ * learner asks for, with a message they wrote.
+ */
+export async function gitCommit(message: string, paths: string[]): Promise<GitResult> {
+  if (!message.trim()) return { ok: false, message: 'A commit message is required.' }
+  const add = await runGit(['add', '--', ...(paths.length > 0 ? paths : ['.'])])
+  if (!add.ok) return add
+  return runGit(['commit', '-m', message])
+}
+
+/** Fast-forward only: a conflicting pull stops and asks a human. */
+export async function gitPull(): Promise<GitResult> {
+  return runGit(['pull', '--ff-only'], 60000)
+}
+
+export async function gitPush(): Promise<GitResult> {
+  return runGit(['push'], 60000)
 }

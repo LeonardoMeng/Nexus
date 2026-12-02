@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { useT } from '../i18n'
 import { useApp } from '../store'
 import { ChevronDownIcon } from './Icons'
+import { CommitDialog } from './CommitDialog'
 
 /**
  * Bottom-left corner: not an account, the repository.
@@ -17,6 +18,11 @@ export function RepoFooter(): JSX.Element {
   const refreshGit = useApp((state) => state.refreshGit)
   const workspaceName = useApp((state) => state.workspaceName)
   const [open, setOpen] = useState(false)
+  const [committing, setCommitting] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const gitPull = useApp((state) => state.gitPull)
+  const gitPush = useApp((state) => state.gitPush)
 
   useEffect(() => {
     void refreshGit()
@@ -61,6 +67,45 @@ export function RepoFooter(): JSX.Element {
                   </div>
                 </dl>
                 {git.lastCommit && <p className="repofooter__last">{git.lastCommit}</p>}
+                <div className="repofooter__actions">
+                  <button
+                    type="button"
+                    className="repofooter__action"
+                    disabled={dirty === 0}
+                    onClick={() => setCommitting(true)}
+                  >
+                    {t('git.commit')}
+                    <span className="repofooter__count">{dirty}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="repofooter__action"
+                    disabled={busy !== null || !git.upstream}
+                    onClick={() => {
+                      setBusy('pull')
+                      void gitPull()
+                        .then((result) => setNotice(result.ok ? t('git.pulled') : result.message))
+                        .finally(() => setBusy(null))
+                    }}
+                  >
+                    {t('git.pull')}
+                  </button>
+                  <button
+                    type="button"
+                    className="repofooter__action"
+                    disabled={busy !== null || !git.upstream || git.ahead === 0}
+                    onClick={() => {
+                      setBusy('push')
+                      void gitPush()
+                        .then((result) => setNotice(result.ok ? t('git.pushed') : result.message))
+                        .finally(() => setBusy(null))
+                    }}
+                  >
+                    {t('git.push')}
+                  </button>
+                </div>
+                {notice && <p className="repofooter__notice">{notice}</p>}
+
                 {dirty > 0 && (
                   <ul className="repofooter__files">
                     {git.changes.slice(0, 8).map((change) => (
@@ -76,6 +121,10 @@ export function RepoFooter(): JSX.Element {
             )}
           </div>
         </>
+      )}
+
+      {committing && git && (
+        <CommitDialog files={git.changes} onClose={() => setCommitting(false)} />
       )}
 
       <button

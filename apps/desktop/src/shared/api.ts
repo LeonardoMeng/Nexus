@@ -95,6 +95,9 @@ export interface DesktopApi {
       changes: { status: string; path: string }[]
       lastCommit: string | null
     }>
+    commit(message: string, paths: string[]): Promise<{ ok: boolean; message: string }>
+    pull(): Promise<{ ok: boolean; message: string }>
+    push(): Promise<{ ok: boolean; message: string }>
   }
   /** Per-plugin storage under `<workspace>/.nexus/plugins/<id>/`. */
   plugins: {

@@ -3700,3 +3700,81 @@ body.is-resizing {
   flex: 0 0 18px;
   color: var(--nb-color-text-faint);
 }
+
+/* ---------- git actions ---------- */
+
+.repofooter__actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.repofooter__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--nb-radius-sm);
+  border: 1px solid var(--nb-color-border);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.repofooter__action:hover:not(:disabled) {
+  background: var(--nb-color-hover);
+}
+
+.repofooter__action:disabled {
+  color: var(--nb-color-text-faint);
+  border-color: var(--nb-color-border);
+}
+
+.repofooter__count {
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.repofooter__notice {
+  margin: 8px 0 0;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-muted);
+  white-space: pre-wrap;
+}
+
+.commitfiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.commitfiles label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+  padding: 3px 2px;
+  cursor: pointer;
+}
+
+.commitfiles label:hover {
+  color: var(--nb-color-text);
+}
+
+.commitfiles__code {
+  flex: 0 0 18px;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.commitfiles__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

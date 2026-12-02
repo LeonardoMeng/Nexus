@@ -267,6 +267,9 @@ interface AppState {
   toggleOutlineLevel: (level: number) => void
   setNavSection: (section: 'home' | 'chat' | 'calendar') => void
   refreshGit: () => Promise<void>
+  gitCommit: (message: string, paths: string[]) => Promise<{ ok: boolean; message: string }>
+  gitPull: () => Promise<{ ok: boolean; message: string }>
+  gitPush: () => Promise<{ ok: boolean; message: string }>
   openPlugin: (id: string, screen?: string) => void
   closePlugin: () => void
   setPluginScreen: (screen: string) => void
@@ -642,6 +645,28 @@ export const useApp = create<AppState>((set, get) => ({
     } catch {
       set({ git: null })
     }
+  },
+
+  gitCommit: async (message, paths) => {
+    // A queued save would otherwise land after the commit and stay uncommitted.
+    await flushSave()
+    const result = await window.api.git.commit(message, paths)
+    await get().refreshGit()
+    if (result.ok) await get().refresh()
+    return result
+  },
+
+  gitPull: async () => {
+    await flushSave()
+    const result = await window.api.git.pull()
+    await get().refresh()
+    return result
+  },
+
+  gitPush: async () => {
+    const result = await window.api.git.push()
+    await get().refreshGit()
+    return result
   },
 
   setNavSection: (section) => set({ navSection: section, activePlugin: null }),

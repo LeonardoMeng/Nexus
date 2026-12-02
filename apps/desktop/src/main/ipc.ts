@@ -23,7 +23,7 @@ import {
   type WorkspaceInfo,
 } from './workspace'
 import { loadState, saveState } from './state'
-import { gitStatus } from './git'
+import { gitCommit, gitPull, gitPush, gitStatus } from './git'
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
@@ -110,6 +110,14 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('git:status', async () => gitStatus())
+
+  ipcMain.handle('git:commit', async (_event, message: string, paths: string[]) =>
+    gitCommit(message, paths),
+  )
+
+  ipcMain.handle('git:pull', async () => gitPull())
+
+  ipcMain.handle('git:push', async () => gitPush())
 
   ipcMain.handle('app:set-locale', (_event, locale: Locale) => {
     currentLocale = locale

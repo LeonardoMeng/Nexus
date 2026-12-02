@@ -8,6 +8,8 @@
 import path from 'node:path'
 import http from 'node:http'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
@@ -34,6 +36,14 @@ await rm(path.join(root, '.cache', 'userdata-e2e-run'), { recursive: true, force
 await rm(path.join(root, '.cache', 'plugin-root'), { recursive: true, force: true })
 await mkdir(workDir, { recursive: true })
 await cp(path.join(root, 'fixtures', 'notes'), workDir, { recursive: true })
+
+// The workspace is a git repository in real use; tests start with one commit.
+const git = promisify(execFile)
+await git('git', ['init', '-q'], { cwd: workDir })
+await git('git', ['config', 'user.email', 'e2e@example.com'], { cwd: workDir })
+await git('git', ['config', 'user.name', 'E2E'], { cwd: workDir })
+await git('git', ['add', '-A'], { cwd: workDir })
+await git('git', ['commit', '-qm', 'fixtures'], { cwd: workDir })
 
 const env = {
   ...process.env,
@@ -1159,13 +1169,27 @@ try {
   await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
 } finally {
     console.log('\n[26b] 仓库状态')
-  const footer = await page.locator('.repofooter__label').textContent()
-  check('左下角显示仓库状态', (footer ?? '').length > 0, footer ?? '')
   await page.locator('.repofooter__button').click()
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(500)
+  const footer = await page.locator('.repofooter__label').textContent()
+  check('左下角显示分支', (footer ?? '').includes('main'), footer ?? '')
   check('弹出仓库面板', (await page.locator('.repofooter__popover').count()) === 1)
-  await page.locator('.repofooter__scrim').click()
-  await page.waitForTimeout(200)
+
+  const dirty = await page.locator('.repofooter__action').first().textContent()
+  if ((await page.locator('.repofooter__action', { hasText: 'Commit' }).count()) > 0) {
+    await page.locator('.repofooter__action', { hasText: 'Commit' }).click()
+    await page.waitForTimeout(400)
+    check('提交弹窗打开', (await page.locator('.commitfiles').count()) === 1)
+    await page.locator('.modal textarea').fill('e2e commit')
+    await page.locator('.modal .plugin-button--primary').click()
+    await page.waitForTimeout(1500)
+    const log = await git('git', ['log', '--pretty=%s', '-1'], { cwd: workDir })
+    check('提交写进了 git 历史', log.stdout.trim() === 'e2e commit', log.stdout.trim())
+  } else {
+    check('提交按钮存在', false, dirty ?? 'no commit action')
+  }
+  await page.locator('.repofooter__scrim').click().catch(() => {})
+  await page.waitForTimeout(300)
 
   console.log('\n[27] 插件外壳')
   await page.locator('.quicknav__item').last().click()

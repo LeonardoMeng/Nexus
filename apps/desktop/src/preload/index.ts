@@ -54,6 +54,9 @@ const api: DesktopApi = {
   },
   git: {
     status: () => ipcRenderer.invoke('git:status'),
+    commit: (message, paths) => ipcRenderer.invoke('git:commit', message, paths),
+    pull: () => ipcRenderer.invoke('git:pull'),
+    push: () => ipcRenderer.invoke('git:push'),
   },
   plugins: {
     list: (pluginId) => ipcRenderer.invoke('plugin:list', pluginId),

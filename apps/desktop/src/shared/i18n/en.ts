@@ -90,6 +90,14 @@ export const en = {
   'git.branch': 'Branch',
   'git.sync': 'Upstream',
   'git.moreFiles': '+{n} more',
+  'git.commit': 'Commit…',
+  'git.pull': 'Pull',
+  'git.push': 'Push',
+  'git.commitTitle': 'Commit changes',
+  'git.commitPlaceholder': 'Describe what changed…',
+  'git.commitAction': 'Commit',
+  'git.pulled': 'Pulled.',
+  'git.pushed': 'Pushed.',
 
   // ---- plugins ----------------------------------------------------------
   'plugin.learn.title': 'Learn',
