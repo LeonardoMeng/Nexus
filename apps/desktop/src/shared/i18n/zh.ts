@@ -192,6 +192,7 @@ export const zh = {
   'plugin.learn.colParent': '父级',
   'plugin.learn.colLevel': '层级',
   'plugin.learn.colPoints': '知识点',
+  'plugin.learn.colOrder': '排序',
   'plugin.learn.topicsTitle': '主题',
   'plugin.learn.topicsLead': '从笔记里扫描标题。只显示新增的、或者层级变了的。',
   'plugin.learn.scan': '扫描工作区',

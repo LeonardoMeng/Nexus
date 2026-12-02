@@ -209,6 +209,7 @@ export const en = {
   'plugin.learn.colParent': 'Parent',
   'plugin.learn.colLevel': 'Level',
   'plugin.learn.colPoints': 'Points',
+  'plugin.learn.colOrder': 'Order',
   'plugin.learn.topicsTitle': 'Topics',
   'plugin.learn.topicsLead': 'Scan the notes for headings. Only what is new or changed is listed.',
   'plugin.learn.scan': 'Scan workspace',

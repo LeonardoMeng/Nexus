@@ -53,6 +53,8 @@ export function TopicsPanel({
 }): JSX.Element {
   const t = useT()
   const [view, setView] = useState<'tree' | 'table'>('tree')
+  const [sortKey, setSortKey] = useState<'order' | 'title' | 'parent' | 'level' | 'points'>('order')
+  const [ascending, setAscending] = useState(true)
   const [importOpen, setImportOpen] = useState(false)
 
   const tree = useMemo(() => toTree(topics), [topics])
@@ -71,6 +73,40 @@ export function TopicsPanel({
     }
     return byId
   }, [points])
+
+  const parentOf = (topic: StoredTopic): string => topic.path.slice(0, -1).join(' / ')
+
+  const sortedRows = useMemo(() => {
+    const value = (topic: StoredTopic): string | number => {
+      if (sortKey === 'order') return topic.order ?? Number.MAX_SAFE_INTEGER
+      if (sortKey === 'title') return (topic.path.at(-1) ?? '').toLowerCase()
+      if (sortKey === 'parent') return parentOf(topic).toLowerCase()
+      if (sortKey === 'level') return topic.level
+      return countByTopic.get(topic.id) ?? 0
+    }
+    const rows = [...topics].sort((a, b) => {
+      const left = value(a)
+      const right = value(b)
+      if (typeof left === 'number' && typeof right === 'number') return left - right
+      return String(left).localeCompare(String(right))
+    })
+    return ascending ? rows : rows.reverse()
+  }, [topics, sortKey, ascending, countByTopic])
+
+  const header = (key: typeof sortKey, label: string): JSX.Element => (
+    <th
+      className={sortKey === key ? 'is-sorted' : ''}
+      onClick={() => {
+        if (sortKey === key) setAscending(!ascending)
+        else {
+          setSortKey(key)
+          setAscending(true)
+        }
+      }}
+    >
+      {label}
+    </th>
+  )
 
   const renderNode = (node: Node, depth: number): JSX.Element => (
     <div key={node.topic.key}>
@@ -125,22 +161,20 @@ export function TopicsPanel({
           <table className="ptable__table">
             <thead>
               <tr>
-                <th>{t('plugin.learn.colTitle')}</th>
-                <th>{t('plugin.learn.colParent')}</th>
-                <th>{t('plugin.learn.colLevel')}</th>
-                <th>{t('plugin.learn.colPoints')}</th>
+                {header('title', t('plugin.learn.colTitle'))}
+                {header('parent', t('plugin.learn.colParent'))}
+                {header('order', t('plugin.learn.colOrder'))}
+                {header('level', t('plugin.learn.colLevel'))}
+                {header('points', t('plugin.learn.colPoints'))}
                 <th aria-label="actions" />
               </tr>
             </thead>
             <tbody>
-              {[...topics]
-                .sort((a, b) => a.path.join('/').localeCompare(b.path.join('/')))
-                .map((topic) => (
+              {sortedRows.map((topic) => (
                   <tr key={topic.key}>
                     <td className="ptable__name">{topic.path.at(-1)}</td>
-                    <td className="ptable__muted">
-                      {topic.path.slice(0, -1).join(' / ') || '—'}
-                    </td>
+                    <td className="ptable__muted">{parentOf(topic) || '—'}</td>
+                    <td className="ptable__muted">{topic.order ?? '—'}</td>
                     <td className="ptable__muted">H{topic.level}</td>
                     <td className="ptable__muted">{countByTopic.get(topic.id) ?? 0}</td>
                     <td>
