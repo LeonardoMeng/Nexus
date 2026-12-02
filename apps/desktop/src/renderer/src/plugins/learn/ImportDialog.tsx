@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import type { Point, StoredTopic } from './types.ts'
@@ -106,14 +106,24 @@ export function ImportDialog({
 }): JSX.Element {
   const t = useT()
   const [draft, setDraft] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<{
-    created: number
-    merged: number
-    points: Point[]
-    topics: StoredTopic[]
-    newTopics: number
-  } | null>(null)
+
+  /**
+   * Parsed as you type: a separate "Preview" step made the Import button look
+   * dead until it had been clicked, which read as "nothing happens".
+   */
+  const parsed = useMemo(() => (draft.trim() ? parseImport(draft) : null), [draft])
+  const preview = useMemo(() => {
+    if (!parsed || parsed.error) return null
+    const merged = mergeByName(existing, parsed.points)
+    const known = new Set(existingTopics.map((topic) => topic.key))
+    return {
+      created: merged.created,
+      merged: merged.merged,
+      points: merged.points,
+      topics: parsed.topics,
+      newTopics: parsed.topics.filter((topic) => !known.has(topic.key)).length,
+    }
+  }, [parsed, existing, existingTopics])
 
   return (
     <div className="modal" role="dialog" aria-modal="true">
@@ -132,15 +142,13 @@ export function ImportDialog({
           autoFocus
           placeholder={t('plugin.learn.importPlaceholder')}
           value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            setPreview(null)
-            setError(null)
-          }}
+          onChange={(event) => setDraft(event.target.value)}
         />
 
         <footer className="modal__foot">
-          {preview && (
+          {parsed?.error ? (
+            <span className="plugin-error">{parsed.error}</span>
+          ) : preview ? (
             <span className="modal__summary">
               {t('plugin.learn.previewTopics', { n: preview.newTopics })} ·{' '}
               {t('plugin.learn.previewSummary', {
@@ -148,37 +156,17 @@ export function ImportDialog({
                 merged: preview.merged,
               })}
             </span>
+          ) : (
+            <span className="modal__summary">{t('plugin.learn.importHint')}</span>
           )}
-          {error && <span className="plugin-error">{error}</span>}
           <span className="modal__spacer" />
-          <button
-            type="button"
-            className="plugin-button"
-            onClick={() => {
-              const parsed = parseImport(draft)
-              if (parsed.error) {
-                setError(parsed.error)
-                setPreview(null)
-                return
-              }
-              setError(null)
-              const merged = mergeByName(existing, parsed.points)
-              const known = new Set(existingTopics.map((topic) => topic.key))
-              setPreview({
-                created: merged.created,
-                merged: merged.merged,
-                points: merged.points,
-                topics: parsed.topics,
-                newTopics: parsed.topics.filter((topic) => !known.has(topic.key)).length,
-              })
-            }}
-          >
-            {t('plugin.learn.preview')}
+          <button type="button" className="plugin-button" onClick={onClose}>
+            {t('plugin.learn.cancel')}
           </button>
           <button
             type="button"
             className="plugin-button plugin-button--primary"
-            disabled={!preview}
+            disabled={!preview || (preview.created === 0 && preview.newTopics === 0)}
             onClick={() => {
               if (!preview) return
               void Promise.resolve(onConfirm(preview.points, preview.topics)).then(onClose)

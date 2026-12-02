@@ -86,6 +86,8 @@ export const zh = {
   'plugin.learn.previewTopics': '{n} 个新主题',
   'plugin.learn.applyShort': '导入',
   'plugin.learn.importButton': '导入',
+  'plugin.learn.importHint': '把提示词生成的 JSON 粘贴到这里。',
+  'plugin.learn.cancel': '取消',
   'plugin.learn.filter': '筛选',
   'plugin.learn.filterTopic': '主题',
   'plugin.learn.filterMatch': '匹配',

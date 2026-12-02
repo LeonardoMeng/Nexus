@@ -1171,10 +1171,9 @@ try {
       ],
     }),
   )
-  await page.locator('.plugin-button', { hasText: 'Preview' }).click()
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(400)
   check(
-    '主题预览显示数量',
+    '粘贴后立即显示预览',
     ((await page.locator('.modal__summary').textContent()) ?? '').includes('3 new topic'),
   )
   await page.locator('.modal__foot .plugin-button--primary').click()
@@ -1213,10 +1212,9 @@ try {
       ],
     }),
   )
-  await page.locator('.plugin-button', { hasText: 'Preview' }).click()
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(400)
   const summary = (await page.locator('.modal__summary').textContent()) ?? ''
-  check('预览显示知识点数量', summary.includes('2 new'), summary)
+  check('粘贴后立即显示知识点数量', summary.includes('2 new'), summary)
   await page.locator('.modal__foot .plugin-button--primary').click()
   await page.waitForTimeout(800)
   check('导入后表格列出两条', (await page.locator('.ptable__table tbody tr').count()) === 2)

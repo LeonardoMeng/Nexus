@@ -103,6 +103,8 @@ export const en = {
   'plugin.learn.previewTopics': '{n} new topic(s)',
   'plugin.learn.applyShort': 'Import',
   'plugin.learn.importButton': 'Import',
+  'plugin.learn.importHint': 'Paste the JSON produced by the prompt.',
+  'plugin.learn.cancel': 'Cancel',
   'plugin.learn.filter': 'Filter',
   'plugin.learn.filterTopic': 'Topic',
   'plugin.learn.filterMatch': 'Match',
