@@ -21,6 +21,44 @@ export function markdownToHtml(markdown: string): string {
 
   const parsed = new DOMParser().parseFromString(html, 'text/html')
 
+  // Images are block nodes, so one sitting inside a paragraph would be dropped
+  // by the schema. Split such paragraphs: text before, the image, text after.
+  for (const paragraph of Array.from(parsed.body.querySelectorAll('p'))) {
+    if (!paragraph.querySelector('img')) continue
+    const parent = paragraph.parentNode
+    if (!parent) continue
+
+    const segments: HTMLElement[] = []
+    let current = parsed.createElement('p')
+    const flush = (): void => {
+      if (current.childNodes.length > 0) segments.push(current)
+      current = parsed.createElement('p')
+    }
+
+    for (const node of Array.from(paragraph.childNodes)) {
+      const image = node.nodeType === Node.ELEMENT_NODE
+        ? (node as Element).matches('img')
+          ? (node as Element)
+          : (node as Element).querySelector('img')
+        : null
+
+      if (!image) {
+        current.appendChild(node.cloneNode(true))
+        continue
+      }
+
+      // Text on either side of the image becomes its own paragraph.
+      flush()
+      const block = image.cloneNode(true) as Element
+      block.setAttribute('data-block-image', '')
+      segments.push(block as unknown as HTMLElement)
+    }
+    flush()
+
+    for (const segment of segments) parent.insertBefore(segment, paragraph)
+    paragraph.remove()
+  }
+
   // `## 📄 [Title](Page.md)` becomes a single inline atom, so the title can no
   // longer be half-edited into a broken link.
   for (const heading of Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,h5,h6'))) {
@@ -186,6 +224,17 @@ function inlineToMarkdown(nodes: JSONContent[] | undefined): string {
     .join('')
 }
 
+/**
+ * A block inside a blockquote.
+ *
+ * Display maths is written on one line there: the fenced form would be split
+ * across quoted lines and come back as plain text.
+ */
+function quotedBlock(node: JSONContent, depth: number): string {
+  if (node.type === 'mathBlock') return `$$${String(node.attrs?.latex ?? '')}$$`
+  return blockToMarkdown(node, depth)
+}
+
 function indentLines(text: string, prefix: string): string {
   return text
     .split('\n')
@@ -276,13 +325,13 @@ function blockToMarkdown(node: JSONContent, depth = 0): string {
       return tableToMarkdown(node)
     case 'callout': {
       const tone = String(node.attrs?.tone ?? 'note').toUpperCase()
-      const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n')
+      const inner = (node.content ?? []).map((child) => quotedBlock(child, depth)).join('\n')
       return `> [!${tone}]\n${inner.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')}`
     }
     case 'annotation': {
       const title = String(node.attrs?.title ?? '解析')
       const anchor = node.attrs?.anchor ? String(node.attrs.anchor) : ''
-      const inner = (node.content ?? []).map((child) => blockToMarkdown(child, depth)).join('\n')
+      const inner = (node.content ?? []).map((child) => quotedBlock(child, depth)).join('\n')
       const quote = `> [!NOTE] ${title}\n${inner
         .split('\n')
         .map((line) => `> ${line}`.trimEnd())

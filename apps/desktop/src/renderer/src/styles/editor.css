@@ -28,3 +28,16 @@
   outline: none;
   min-width: 120px;
 }
+
+/* Rich content inside an annotation: images stay inside the column. */
+.nb-annotation img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--nb-radius-sm);
+  margin: 4px 0;
+}
+
+.nb-annotation .katex-display {
+  margin: 4px 0;
+  overflow-x: auto;
+}
