@@ -94,10 +94,16 @@ export interface DesktopApi {
       upstream: string | null
       changes: { status: string; path: string }[]
       lastCommit: string | null
+      nested?: string
     }>
     commit(message: string, paths: string[]): Promise<{ ok: boolean; message: string }>
     pull(): Promise<{ ok: boolean; message: string }>
     push(): Promise<{ ok: boolean; message: string }>
+    init(
+      remote: string,
+      options: { initialCommit: boolean; push: boolean },
+    ): Promise<{ ok: boolean; message: string }>
+    setRemote(url: string): Promise<{ ok: boolean; message: string }>
   }
   /** Per-plugin storage under `<workspace>/.nexus/plugins/<id>/`. */
   plugins: {

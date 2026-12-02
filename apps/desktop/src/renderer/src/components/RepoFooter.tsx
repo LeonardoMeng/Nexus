@@ -4,6 +4,7 @@ import { useT } from '../i18n'
 import { useApp } from '../store'
 import { ChevronDownIcon } from './Icons'
 import { CommitDialog } from './CommitDialog'
+import { InitRepoDialog } from './InitRepoDialog'
 
 /**
  * Bottom-left corner: not an account, the repository.
@@ -19,6 +20,7 @@ export function RepoFooter(): JSX.Element {
   const workspaceName = useApp((state) => state.workspaceName)
   const [open, setOpen] = useState(false)
   const [committing, setCommitting] = useState(false)
+  const [initialising, setInitialising] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const gitPull = useApp((state) => state.gitPull)
@@ -49,7 +51,21 @@ export function RepoFooter(): JSX.Element {
             </header>
 
             {!git?.isRepo ? (
-              <p className="repofooter__hint">{t('git.noRepoHint')}</p>
+              <>
+                <p className="repofooter__hint">{t('git.noRepoHint')}</p>
+                <div className="repofooter__actions">
+                  <button
+                    type="button"
+                    className="repofooter__action"
+                    onClick={() => {
+                      setOpen(false)
+                      setInitialising(true)
+                    }}
+                  >
+                    {t('git.initAction')}
+                  </button>
+                </div>
+              </>
             ) : (
               <>
                 <dl className="repofooter__facts">
@@ -122,6 +138,8 @@ export function RepoFooter(): JSX.Element {
           </div>
         </>
       )}
+
+      {initialising && <InitRepoDialog onClose={() => setInitialising(false)} />}
 
       {committing && git && (
         <CommitDialog files={git.changes} onClose={() => setCommitting(false)} />

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { currentRoot } from './workspace'
 
@@ -22,6 +23,8 @@ export interface GitStatus {
   changes: GitFileChange[]
   /** Title of the last commit, for the popover. */
   lastCommit: string | null
+  /** Set when the workspace lives inside another repository. */
+  nested?: string
 }
 
 const EMPTY: GitStatus = {
@@ -45,10 +48,29 @@ const EMPTY: GitStatus = {
 export async function gitStatus(): Promise<GitStatus> {
   const cwd = currentRoot()
 
+  let toplevel = ''
   try {
-    await run('git', ['rev-parse', '--is-inside-work-tree'], { cwd, timeout: 5000 })
+    const { stdout } = await run('git', ['rev-parse', '--show-toplevel'], { cwd, timeout: 5000 })
+    toplevel = stdout.trim()
   } catch {
     return { ...EMPTY, root: cwd }
+  }
+
+  // A workspace sitting inside someone else's repository is not "tracked":
+  // committing there would sweep in unrelated changes, so it is reported as
+  // not-a-repository and the popover offers to initialise one.
+  // macOS resolves `/tmp` to `/private/tmp`; compare real paths or every
+  // workspace under a symlinked parent would look like a foreign repository.
+  const same = (left: string, right: string): boolean => {
+    try {
+      return realpathSync(left) === realpathSync(right)
+    } catch {
+      return left.replace(/\/$/, '') === right.replace(/\/$/, '')
+    }
+  }
+
+  if (!same(toplevel, cwd)) {
+    return { ...EMPTY, root: cwd, nested: toplevel }
   }
 
   const [branchOut, statusOut, logOut] = await Promise.all([
@@ -135,4 +157,45 @@ export async function gitPull(): Promise<GitResult> {
 
 export async function gitPush(): Promise<GitResult> {
   return runGit(['push'], 60000)
+}
+
+/** Point `origin` at a remote; safe to call when one already exists. */
+export async function gitSetRemote(url: string): Promise<GitResult> {
+  if (!url.trim()) return { ok: false, message: 'A remote URL is required.' }
+  const existing = await runGit(['remote', 'get-url', 'origin'])
+  if (existing.ok) return runGit(['remote', 'set-url', 'origin', url.trim()])
+  return runGit(['remote', 'add', 'origin', url.trim()])
+}
+
+/**
+ * Turn the workspace into a repository.
+ *
+ * Deliberately explicit: init, optional origin, one initial commit, optional
+ * first push. Nothing here runs on its own when a workspace is opened.
+ */
+export async function gitInit(
+  remoteUrl: string,
+  options: { initialCommit: boolean; push: boolean },
+): Promise<GitResult> {
+  const init = await runGit(['init'])
+  if (!init.ok) return init
+
+  if (remoteUrl.trim()) {
+    const remote = await gitSetRemote(remoteUrl)
+    if (!remote.ok) return remote
+  }
+
+  if (options.initialCommit) {
+    await runGit(['add', '-A'])
+    const commit = await runGit(['commit', '-m', 'Initial commit'])
+    // An empty workspace has nothing to commit; that is not a failure.
+    if (!commit.ok && !/nothing to commit|no changes added/i.test(commit.message)) return commit
+  }
+
+  if (options.push) {
+    const push = await runGit(['push', '-u', 'origin', 'HEAD'], 90000)
+    if (!push.ok) return push
+  }
+
+  return { ok: true, message: 'Repository initialised.' }
 }

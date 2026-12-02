@@ -57,6 +57,8 @@ const api: DesktopApi = {
     commit: (message, paths) => ipcRenderer.invoke('git:commit', message, paths),
     pull: () => ipcRenderer.invoke('git:pull'),
     push: () => ipcRenderer.invoke('git:push'),
+    init: (remote, options) => ipcRenderer.invoke('git:init', remote, options),
+    setRemote: (url) => ipcRenderer.invoke('git:set-remote', url),
   },
   plugins: {
     list: (pluginId) => ipcRenderer.invoke('plugin:list', pluginId),

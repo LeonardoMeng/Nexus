@@ -1191,6 +1191,29 @@ try {
   await page.locator('.repofooter__scrim').click().catch(() => {})
   await page.waitForTimeout(300)
 
+  console.log('\n[26c] 初始化仓库')
+  await rm(path.join(workDir, '.git'), { recursive: true, force: true })
+  await page.locator('.repofooter__button').click()
+  await page.waitForTimeout(600)
+  check(
+    '未初始化时显示提示',
+    ((await page.locator('.repofooter__label').textContent()) ?? '').includes('Not a repository'),
+    (await page.locator('.repofooter__label').textContent()) ?? '',
+  )
+  await page.locator('.repofooter__action', { hasText: 'Initialise' }).click()
+  await page.waitForTimeout(400)
+  check('初始化弹窗打开', (await page.locator('.modal h2').count()) === 1)
+  await page.locator('.modal .plugin-button--primary').click()
+  await page.waitForTimeout(2500)
+  const initialised = await git('git', ['log', '--pretty=%s', '-1'], { cwd: workDir })
+    .then((result) => result.stdout.trim())
+    .catch(() => '')
+  check('初始化后有了首次提交', initialised === 'Initial commit', initialised)
+  check(
+    '状态条回到分支',
+    ((await page.locator('.repofooter__label').textContent()) ?? '').includes('main'),
+  )
+
   console.log('\n[27] 插件外壳')
   await page.locator('.quicknav__item').last().click()
   await page.waitForTimeout(500)

@@ -226,6 +226,7 @@ interface AppState {
     upstream: string | null
     changes: { status: string; path: string }[]
     lastCommit: string | null
+    nested?: string
   } | null
   /** Active plugin in the main area (null = the page editor). */
   activePlugin: string | null

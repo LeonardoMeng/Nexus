@@ -23,7 +23,7 @@ import {
   type WorkspaceInfo,
 } from './workspace'
 import { loadState, saveState } from './state'
-import { gitCommit, gitPull, gitPush, gitStatus } from './git'
+import { gitCommit, gitInit, gitPull, gitPush, gitSetRemote, gitStatus } from './git'
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
@@ -116,6 +116,12 @@ export function registerIpc(): void {
   )
 
   ipcMain.handle('git:pull', async () => gitPull())
+
+  ipcMain.handle('git:init', async (_event, remote: string, options: { initialCommit: boolean; push: boolean }) =>
+    gitInit(remote, options),
+  )
+
+  ipcMain.handle('git:set-remote', async (_event, url: string) => gitSetRemote(url))
 
   ipcMain.handle('git:push', async () => gitPush())
 
