@@ -1173,10 +1173,13 @@ try {
   )
   check('主题落盘', topicsFile.topics.length === newTopics, String(topicsFile.topics.length))
 
-  // Knowledge points: import a payload and see it listed.
+  // Knowledge points: import through the modal, then check the table.
   await page.locator('.pluginmenu__item', { hasText: 'Knowledge points' }).click()
-  await page.waitForTimeout(400)
-  await page.locator('.plugin-textarea').fill(
+  await page.waitForTimeout(500)
+  await page.locator('.ptable__bar .plugin-button--primary').click()
+  await page.waitForTimeout(300)
+  check('导入弹窗打开', (await page.locator('.modal').count()) === 1)
+  await page.locator('.modal__body').fill(
     JSON.stringify({
       version: 1,
       points: [
@@ -1188,16 +1191,34 @@ try {
   await page.locator('.plugin-button', { hasText: 'Preview' }).click()
   await page.waitForTimeout(300)
   check(
-    '导入预览显示新增数量',
-    ((await page.locator('.plugin-button--primary').textContent()) ?? '').includes('2'),
+    '预览显示新增数量',
+    ((await page.locator('.modal__summary').textContent()) ?? '').includes('2 new'),
   )
-  await page.locator('.plugin-button--primary').click()
+  await page.locator('.modal__foot .plugin-button--primary').click()
   await page.waitForTimeout(800)
   check('导入后表格列出两条', (await page.locator('.ptable__table tbody tr').count()) === 2)
   check(
     '表格有主题列',
     (await page.locator('.ptable__table th').allTextContents()).some((text) => text.includes('Topics')),
   )
+
+  // Search is collapsed until asked for.
+  check('搜索默认收起', (await page.locator('.ptable__search').count()) === 0)
+  await page.locator('.ptable__bar .iconbtn').first().click()
+  await page.waitForTimeout(200)
+  await page.locator('.ptable__search').fill('soft')
+  await page.waitForTimeout(300)
+  check('搜索能过滤行', (await page.locator('.ptable__table tbody tr').count()) === 1)
+  await page.locator('.ptable__search').fill('')
+  await page.waitForTimeout(200)
+
+  await page.locator('.ptable__filterwrap .iconbtn').click()
+  await page.waitForTimeout(300)
+  check('筛选面板能打开', (await page.locator('.filterpanel').count()) === 1)
+  await page.locator('.filterpanel select').nth(2).selectOption('reviewed')
+  await page.waitForTimeout(300)
+  check('按复习情况筛选生效', (await page.locator('.ptable__table tbody tr').count()) === 0)
+
   const learnPoints = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),
   )

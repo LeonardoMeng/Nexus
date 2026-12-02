@@ -1,39 +1,61 @@
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
+import { FilterIcon, PlusIcon, SearchIcon } from '../../components/Icons'
 import type { Point } from './types.ts'
 import type { Topic } from './topics.ts'
 
 type SortKey = 'name' | 'mastery' | 'reviews' | 'due'
 
+interface Filters {
+  topic: string
+  match: 'equals' | 'contains'
+  mastery: number
+  reviews: 'any' | 'never' | 'reviewed'
+}
+
+const EMPTY: Filters = { topic: '', match: 'contains', mastery: 0, reviews: 'any' }
+
 /**
- * Table view of the knowledge points, modelled on a Heptabase database: one row
- * per point, properties as columns, a filter bar on top.
+ * Database-style table: one row per point, properties as columns, filters and
+ * search collapsed into the toolbar so the data gets the space.
  */
 export function PointsTable({
   points,
   topics,
-  onEdit,
+  onImport,
 }: {
   points: Point[]
   topics: Topic[]
-  onEdit?: (point: Point) => void
+  onImport: () => void
 }): JSX.Element {
   const t = useT()
   const [search, setSearch] = useState('')
-  const [topicFilter, setTopicFilter] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [filters, setFilters] = useState<Filters>(EMPTY)
+  const [filterOpen, setFilterOpen] = useState(false)
   const [sort, setSort] = useState<SortKey>('mastery')
   const [ascending, setAscending] = useState(true)
 
-  const topicTitle = useMemo(
-    () => new Map(topics.map((topic) => [topic.id, topic.title])),
-    [topics],
-  )
+  const topicById = useMemo(() => new Map(topics.map((topic) => [topic.id, topic])), [topics])
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase()
     const filtered = points.filter((point) => {
-      if (topicFilter && !point.topics.includes(topicFilter)) return false
+      if (filters.topic) {
+        const target = topicById.get(filters.topic)
+        const haystack = point.topics
+          .map((id) => topicById.get(id)?.path.join(' / ') ?? id)
+          .join(' | ')
+          .toLowerCase()
+        const needle = (target?.path.join(' / ') ?? filters.topic).toLowerCase()
+        if (filters.match === 'equals' ? !point.topics.includes(filters.topic) : !haystack.includes(needle)) {
+          return false
+        }
+      }
+      if (filters.mastery > 0 && point.mastery < filters.mastery) return false
+      if (filters.reviews === 'never' && point.reviews > 0) return false
+      if (filters.reviews === 'reviewed' && point.reviews === 0) return false
       if (!query) return true
       return (
         point.name.toLowerCase().includes(query) ||
@@ -49,7 +71,9 @@ export function PointsTable({
       return a.mastery - b.mastery
     })
     return ascending ? sorted : sorted.reverse()
-  }, [points, search, topicFilter, sort, ascending])
+  }, [points, search, filters, sort, ascending, topicById])
+
+  const active = filters.topic !== '' || filters.mastery > 0 || filters.reviews !== 'any'
 
   const header = (key: SortKey, label: string) => (
     <th
@@ -69,76 +93,158 @@ export function PointsTable({
   return (
     <div className="ptable">
       <div className="ptable__bar">
-        <input
-          className="plugin-input"
-          placeholder={t('plugin.learn.search')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <select
-          className="plugin-select"
-          value={topicFilter}
-          onChange={(event) => setTopicFilter(event.target.value)}
+        <button type="button" className="plugin-button plugin-button--primary" onClick={onImport}>
+          <PlusIcon size={13} /> {t('plugin.learn.importButton')}
+        </button>
+
+        <button
+          type="button"
+          className={`iconbtn iconbtn--sm${searchOpen ? ' is-active' : ''}`}
+          aria-label={t('plugin.learn.search')}
+          onClick={() => setSearchOpen(!searchOpen)}
         >
-          <option value="">{t('plugin.learn.allTopics')}</option>
-          {topics.map((topic) => (
-            <option key={topic.id} value={topic.id}>
-              {topic.path.join(' / ')}
-            </option>
-          ))}
-        </select>
+          <SearchIcon size={15} />
+        </button>
+        {searchOpen && (
+          <input
+            className="plugin-input ptable__search"
+            autoFocus
+            placeholder={t('plugin.learn.search')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        )}
+
+        <div className="ptable__filterwrap">
+          <button
+            type="button"
+            className={`iconbtn iconbtn--sm${filterOpen || active ? ' is-active' : ''}`}
+            aria-label={t('plugin.learn.filter')}
+            onClick={() => setFilterOpen(!filterOpen)}
+          >
+            <FilterIcon size={15} />
+          </button>
+          {filterOpen && (
+            <div className="filterpanel">
+              <label className="filterpanel__row">
+                <span>{t('plugin.learn.filterTopic')}</span>
+                <select
+                  className="plugin-select"
+                  value={filters.topic}
+                  onChange={(event) => setFilters({ ...filters, topic: event.target.value })}
+                >
+                  <option value="">{t('plugin.learn.allTopics')}</option>
+                  {topics.map((topic) => (
+                    <option key={topic.id} value={topic.id}>
+                      {topic.path.join(' / ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="filterpanel__row">
+                <span>{t('plugin.learn.filterMatch')}</span>
+                <select
+                  className="plugin-select"
+                  value={filters.match}
+                  onChange={(event) =>
+                    setFilters({ ...filters, match: event.target.value as Filters['match'] })
+                  }
+                >
+                  <option value="contains">{t('plugin.learn.matchContains')}</option>
+                  <option value="equals">{t('plugin.learn.matchEquals')}</option>
+                </select>
+              </label>
+              <label className="filterpanel__row">
+                <span>{t('plugin.learn.filterMastery')}</span>
+                <input
+                  className="plugin-input"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={10}
+                  value={Math.round(filters.mastery * 100)}
+                  onChange={(event) =>
+                    setFilters({ ...filters, mastery: Number(event.target.value) / 100 })
+                  }
+                />
+              </label>
+              <label className="filterpanel__row">
+                <span>{t('plugin.learn.filterReviews')}</span>
+                <select
+                  className="plugin-select"
+                  value={filters.reviews}
+                  onChange={(event) =>
+                    setFilters({ ...filters, reviews: event.target.value as Filters['reviews'] })
+                  }
+                >
+                  <option value="any">{t('plugin.learn.anyReviews')}</option>
+                  <option value="never">{t('plugin.learn.neverReviewed')}</option>
+                  <option value="reviewed">{t('plugin.learn.reviewed')}</option>
+                </select>
+              </label>
+              <div className="filterpanel__foot">
+                <button
+                  type="button"
+                  className="plugin-button"
+                  onClick={() => setFilters(EMPTY)}
+                >
+                  {t('plugin.learn.clearFilters')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         <span className="plugin-count">{t('plugin.learn.count', { n: rows.length })}</span>
       </div>
 
       {rows.length === 0 ? (
         <p className="plugin-page__meta">{t('plugin.learn.empty')}</p>
       ) : (
-        <table className="ptable__table">
-          <thead>
-            <tr>
-              {header('name', t('plugin.learn.colName'))}
-              <th>{t('plugin.learn.colTopics')}</th>
-              <th>{t('plugin.learn.colStatement')}</th>
-              {header('mastery', t('plugin.learn.colMastery'))}
-              {header('reviews', t('plugin.learn.colReviews'))}
-              {header('due', t('plugin.learn.colDue'))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((point) => (
-              <tr
-                key={point.id}
-                onClick={() => onEdit?.(point)}
-                className={onEdit ? 'is-clickable' : ''}
-              >
-                <td className="ptable__name">{point.name}</td>
-                <td>
-                  <div className="ptable__chips">
-                    {point.topics.length === 0 ? (
-                      <span className="ptable__muted">—</span>
-                    ) : (
-                      point.topics.map((id) => (
-                        <span key={id} className="chip">
-                          {topicTitle.get(id) ?? id.split('/').pop()}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </td>
-                <td className="ptable__statement">{point.statement}</td>
-                <td>
-                  <span className={`mastery${point.mastery >= 0.7 ? ' is-high' : ''}`}>
-                    {Math.round(point.mastery * 100)}%
-                  </span>
-                </td>
-                <td className="ptable__muted">{point.reviews}</td>
-                <td className="ptable__muted">
-                  {point.dueAt ? point.dueAt.slice(0, 10) : t('plugin.learn.never')}
-                </td>
+        <div className="ptable__scroll">
+          <table className="ptable__table">
+            <thead>
+              <tr>
+                {header('name', t('plugin.learn.colName'))}
+                <th>{t('plugin.learn.colTopics')}</th>
+                <th>{t('plugin.learn.colStatement')}</th>
+                {header('mastery', t('plugin.learn.colMastery'))}
+                {header('reviews', t('plugin.learn.colReviews'))}
+                {header('due', t('plugin.learn.colDue'))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((point) => (
+                <tr key={point.id}>
+                  <td className="ptable__name">{point.name}</td>
+                  <td>
+                    <div className="ptable__chips">
+                      {point.topics.length === 0 ? (
+                        <span className="ptable__muted">—</span>
+                      ) : (
+                        point.topics.map((id) => (
+                          <span key={id} className="chip">
+                            {topicById.get(id)?.title ?? id.split('/').pop()}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </td>
+                  <td className="ptable__statement">{point.statement}</td>
+                  <td>
+                    <span className={`mastery${point.mastery >= 0.7 ? ' is-high' : ''}`}>
+                      {Math.round(point.mastery * 100)}%
+                    </span>
+                  </td>
+                  <td className="ptable__muted">{point.reviews}</td>
+                  <td className="ptable__muted">
+                    {point.dueAt ? point.dueAt.slice(0, 10) : t('plugin.learn.never')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

@@ -5,49 +5,13 @@ import type { PluginHostApi } from '../types'
 import { useLearn } from './useLearn.ts'
 import { diffTopics, retargetPoints, type TopicDiff } from './topics.ts'
 import type { StoredTopic } from './types.ts'
-import { mergeByName } from './jsonStore.ts'
-import type { Point } from './types.ts'
 import { PointsTable } from './PointsTable'
-
-/** Parses an import payload produced by the plugin's prompt. */
-function parseImport(raw: string): { points: Point[]; error: string | null } {
-  try {
-    const parsed = JSON.parse(raw) as { points?: unknown }
-    const list = Array.isArray(parsed?.points) ? parsed.points : Array.isArray(parsed) ? parsed : null
-    if (!list) return { points: [], error: 'missing "points" array' }
-
-    const now = new Date().toISOString()
-    const points: Point[] = []
-    for (const item of list as Record<string, unknown>[]) {
-      const name = typeof item.name === 'string' ? item.name.trim() : ''
-      const statement = typeof item.statement === 'string' ? item.statement.trim() : ''
-      if (!name || !statement) continue
-      points.push({
-        id: crypto.randomUUID(),
-        name,
-        aliases: Array.isArray(item.aliases) ? item.aliases.filter((a): a is string => typeof a === 'string') : [],
-        statement,
-        detail: typeof item.detail === 'string' ? item.detail : undefined,
-        topics: Array.isArray(item.topics) ? item.topics.filter((a): a is string => typeof a === 'string') : [],
-        createdAt: now,
-        mastery: 0,
-        reviews: 0,
-        lastReviewedAt: null,
-        dueAt: null,
-      })
-    }
-    return { points, error: points.length === 0 ? 'no valid points' : null }
-  } catch (error) {
-    return { points: [], error: error instanceof Error ? error.message : 'invalid JSON' }
-  }
-}
+import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, topics, loading, reload, scan } = useLearn(api)
-  const [draft, setDraft] = useState('')
-  const [preview, setPreview] = useState<{ created: number; merged: number; points: Point[] } | null>(null)
-  const [importError, setImportError] = useState<string | null>(null)
+  const { store, points, topics, reload, scan } = useLearn(api)
+  const [importOpen, setImportOpen] = useState(false)
   const [topicDiff, setTopicDiff] = useState<TopicDiff | null>(null)
   const [topicBusy, setTopicBusy] = useState(false)
 
@@ -56,64 +20,17 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
       <div className="plugin-page">
         <h1>{t('plugin.learn.points')}</h1>
         <p className="plugin-page__lead">{t('plugin.learn.pointsLead')}</p>
-
-        {loading ? (
-          <p className="plugin-page__meta">{t('plugin.learn.loading')}</p>
-        ) : (
-          <PointsTable points={points} topics={topics} />
-        )}
-
-        <section className="plugin-import">
-          <h2 className="plugin-subtitle">{t('plugin.learn.import')}</h2>
-          <textarea
-            className="plugin-textarea"
-            rows={6}
-            placeholder={t('plugin.learn.importPlaceholder')}
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value)
-              setPreview(null)
-              setImportError(null)
+        <PointsTable points={points} topics={topics} onImport={() => setImportOpen(true)} />
+        {importOpen && (
+          <ImportDialog
+            existing={points}
+            onClose={() => setImportOpen(false)}
+            onConfirm={async (next) => {
+              await store.upsert(next)
+              await reload()
             }}
           />
-          <div className="plugin-toolbar">
-            <button
-              type="button"
-              className="plugin-button"
-              onClick={() => {
-                const parsed = parseImport(draft)
-                if (parsed.error) {
-                  setImportError(parsed.error)
-                  setPreview(null)
-                  return
-                }
-                const merged = mergeByName(points, parsed.points)
-                setImportError(null)
-                setPreview({ created: merged.created, merged: merged.merged, points: merged.points })
-              }}
-            >
-              {t('plugin.learn.preview')}
-            </button>
-            {preview && (
-              <button
-                type="button"
-                className="plugin-button plugin-button--primary"
-                onClick={() => {
-                  void store
-                    .upsert(preview.points)
-                    .then(() => reload())
-                    .then(() => {
-                      setDraft('')
-                      setPreview(null)
-                    })
-                }}
-              >
-                {t('plugin.learn.apply', { created: preview.created, merged: preview.merged })}
-              </button>
-            )}
-            {importError && <span className="plugin-error">{importError}</span>}
-          </div>
-        </section>
+        )}
       </div>
     )
   }

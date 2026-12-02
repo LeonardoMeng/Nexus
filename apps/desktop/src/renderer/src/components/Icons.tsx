@@ -351,3 +351,12 @@ export function BookOpenIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+/** Funnel — the table's filter toggle. */
+export function FilterIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} strokeWidth={1.15}>
+      <path d="M2.6 3.4h10.8L9.2 8.6v4.2l-2.4-1.2V8.6z" strokeLinejoin="round" />
+    </svg>
+  )
+}
