@@ -55,6 +55,14 @@ export function TopicsPanel({
   const [importOpen, setImportOpen] = useState(false)
 
   const tree = useMemo(() => toTree(topics), [topics])
+  /** A topic with children is a parent: it stays until its children are gone. */
+  const hasChildren = useMemo(() => {
+    const keys = new Set(topics.map((topic) => topic.key))
+    return (topic: StoredTopic): boolean =>
+      topics.some((other) => other.key !== topic.key && other.key.startsWith(`${topic.key}/`)) ||
+      [...keys].some((key) => key.startsWith(`${topic.key}/`))
+  }, [topics])
+
   const countByTopic = useMemo(() => {
     const byId = new Map<string, number>()
     for (const point of points) {
@@ -139,6 +147,12 @@ export function TopicsPanel({
                         type="button"
                         className="rowaction"
                         aria-label={t('plugin.learn.delete')}
+                        title={
+                          hasChildren(topic)
+                            ? t('plugin.learn.hasChildren')
+                            : t('plugin.learn.delete')
+                        }
+                        disabled={hasChildren(topic)}
                         onClick={() => onDelete(topic)}
                       >
                         ×

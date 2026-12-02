@@ -100,6 +100,7 @@ export const zh = {
   'plugin.learn.previewPath': '路径',
   'plugin.learn.delete': '删除',
   'plugin.learn.confirmDeletePoint': '删除「{name}」？它的复习记录仍保留在日志里。',
+  'plugin.learn.hasChildren': '这个主题下还有子主题，请先删除子主题。',
   'plugin.learn.confirmDeleteTopic': '删除主题「{name}」？子主题会上移一级。',
   'plugin.learn.filter': '筛选',
   'plugin.learn.filterTopic': '主题',

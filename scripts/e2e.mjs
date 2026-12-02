@@ -1188,6 +1188,10 @@ try {
   await page.locator('.segmented__item', { hasText: 'Table' }).click()
   await page.waitForTimeout(300)
   check('表格视图有父级列', (await page.locator('.ptable__table th').allTextContents()).includes('Parent'))
+  const deleteStates = await page
+    .locator('.ptable__table tbody tr .rowaction')
+    .evaluateAll((els) => els.map((el) => el.disabled))
+  check('有子主题时父级不可删除', deleteStates.some((disabled) => disabled), JSON.stringify(deleteStates))
   check(
     '父级列显示路径',
     (await page.locator('.ptable__table tbody tr').allTextContents()).some((row) => row.includes('AI')),

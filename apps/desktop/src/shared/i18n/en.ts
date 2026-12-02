@@ -117,6 +117,7 @@ export const en = {
   'plugin.learn.previewPath': 'Path',
   'plugin.learn.delete': 'Delete',
   'plugin.learn.confirmDeletePoint': 'Delete "{name}"? Its review history stays in the log.',
+  'plugin.learn.hasChildren': 'This topic has sub-topics. Delete them first.',
   'plugin.learn.confirmDeleteTopic': 'Delete topic "{name}"? Sub-topics move up one level.',
   'plugin.learn.filter': 'Filter',
   'plugin.learn.filterTopic': 'Topic',

@@ -97,6 +97,11 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         onNew={() => setTopicDialog(true)}
         onDelete={(topic) => {
           const name = topic.path.at(-1) ?? topic.key
+          const hasChildren = storedTopics.some((other) => other.key.startsWith(`${topic.key}/`))
+          if (hasChildren) {
+            window.alert(t('plugin.learn.hasChildren'))
+            return
+          }
           if (!window.confirm(t('plugin.learn.confirmDeleteTopic', { name }))) return
           void store.removeTopic(topic.key).then(reload)
         }}
