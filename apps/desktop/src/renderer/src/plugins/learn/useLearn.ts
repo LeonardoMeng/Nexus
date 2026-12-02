@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PluginHostApi } from '../types'
 import { createPointStore, type PointStore } from './store.ts'
 import { JsonPointStore } from './jsonStore.ts'
-import { buildTopics, type Topic } from './topics.ts'
+import type { Topic } from './topics.ts'
 import { ensureQuestions } from './questions.ts'
 import type { LearnSettings, Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
@@ -59,35 +59,18 @@ export function useLearn(api: PluginHostApi): LearnState {
     const missing = ensureQuestions(nextPoints, existing)
     if (missing.length > 0) await store.upsertQuestions(missing)
     setQuestions(missing.length > 0 ? [...existing, ...missing] : existing)
-    setStoredTopics(await store.allTopics())
-
-    const pages = await api.workspace.pages()
-    const sources = await Promise.all(
-      flatten(pages).map(async (page) => ({
-        relPath: page.relPath,
-        title: page.title,
-        headings: await api.workspace.outline(page.relPath).catch(() => []),
-      })),
-    )
-    const nextTopics = buildTopics(sources)
-    setTopics(nextTopics)
+    const nextStored = await store.allTopics()
+    setStoredTopics(nextStored)
+    setTopics(fromStored(nextStored))
     setLoading(false)
   }
 
+  /** Re-reads the plugin's own topic registry (the notes are not scanned). */
   const scan = async (): Promise<{ topics: Topic[]; storedTopics: StoredTopic[] }> => {
-    const pages = await api.workspace.pages()
-    const sources = await Promise.all(
-      flatten(pages).map(async (page) => ({
-        relPath: page.relPath,
-        title: page.title,
-        headings: await api.workspace.outline(page.relPath).catch(() => []),
-      })),
-    )
-    const fresh = buildTopics(sources)
     const stored = await store.allTopics()
-    setTopics(fresh)
     setStoredTopics(stored)
-    return { topics: fresh, storedTopics: stored }
+    setTopics(fromStored(stored))
+    return { topics: fromStored(stored), storedTopics: stored }
   }
 
   useEffect(() => {
@@ -98,6 +81,18 @@ export function useLearn(api: PluginHostApi): LearnState {
   return { store, points, questions, logs, topics, storedTopics, settings, loading, reload, scan }
 }
 
-function flatten(nodes: import('@nl/core').PageNode[]): import('@nl/core').PageNode[] {
-  return nodes.flatMap((node) => [node, ...flatten(node.children)])
+/**
+ * The UI wants `Topic` (id/title/path); the store keeps `StoredTopic`. The
+ * plugin's topics are its own — the workspace is not scanned any more, since
+ * outlines arrive as JSON.
+ */
+function fromStored(topics: StoredTopic[]): Topic[] {
+  return topics.map((topic) => ({
+    key: topic.key,
+    id: topic.id,
+    title: topic.path.at(-1) ?? topic.id,
+    path: topic.path,
+    pageRel: topic.pageRel,
+    level: topic.level,
+  }))
 }
