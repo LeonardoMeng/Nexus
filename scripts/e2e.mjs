@@ -739,10 +739,28 @@ try {
     (await page.locator('.treerow[data-relpath="父页面/Untitled.md"]').count()) === 0,
   )
 
+  // Double-click renames the linked page; the file and every reference follow.
+  await page.locator('.nb-editor [data-page-link]').first().dblclick()
+  await page.waitForTimeout(300)
+  check('双击页面链接出现输入框', (await page.locator('.nb-pagelink-input').count()) === 1)
+  await page.locator('.nb-pagelink-input').fill('重命名后的子页')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1400)
+  check(
+    '重命名后链接文字更新',
+    ((await page.locator('.nb-editor [data-page-link]').first().textContent()) ?? '').includes('重命名后的子页'),
+  )
+  check(
+    '文件也改名了',
+    (await readdir(path.join(workDir, '父页面')).catch(() => [])).some((name) =>
+      name.includes('重命名后的子页'),
+    ),
+  )
+
   // Opening the subpage happens from the page-link atom.
   await page.locator('.nb-editor [data-page-link]').first().click()
   await page.waitForFunction(
-    () => document.querySelector('.doc__title')?.textContent === 'Untitled',
+    () => document.querySelector('.doc__title')?.textContent === '重命名后的子页',
     undefined,
     { timeout: 5000 },
   )

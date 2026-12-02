@@ -1,4 +1,5 @@
 import { Node } from '@tiptap/core'
+import { useApp } from '../store'
 
 /**
  * A sub-page link, as an inline atom.
@@ -58,5 +59,124 @@ export const PageLink = Node.create({
 
   renderText({ node }) {
     return `📄 ${String(node.attrs.title)}`
+  },
+
+  /**
+   * Double-click renames the page in place, the way the page tree does it:
+   * the file is renamed, every reference is rewritten, and the atom follows.
+   */
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      const dom = document.createElement('span')
+      dom.className = 'nb-pagelink-node'
+      dom.contentEditable = 'false'
+      dom.dataset.pageLink = ''
+      dom.spellcheck = false
+      dom.dataset.nv = '1'
+
+      const paint = (attrs: { relPath: string; title: string }): void => {
+        dom.dataset.relPath = attrs.relPath
+        dom.dataset.title = attrs.title
+        dom.title = attrs.title
+        dom.textContent = `📄 ${attrs.title}`
+      }
+      paint(node.attrs as { relPath: string; title: string })
+
+      let editing = false
+
+      const commit = async (value: string): Promise<void> => {
+        if (editing) return
+        editing = true
+        const current = node.attrs as { relPath: string; title: string }
+        const title = value.trim()
+        try {
+          if (title && title !== current.title) {
+            const nextRel = await useApp.getState().renamePage(current.relPath, title)
+            const pos = typeof getPos === 'function' ? getPos() : null
+            if (typeof pos === 'number') {
+              editor.view.dispatch(
+                editor.state.tr.setNodeMarkup(pos, undefined, { relPath: nextRel, title }),
+              )
+            }
+          }
+        } finally {
+          editing = false
+          const pos = typeof getPos === 'function' ? (getPos() as number | undefined) : undefined
+          const doc = editor.state.doc
+          const node = typeof pos === 'number' && pos < doc.content.size ? doc.nodeAt(pos) : null
+          paint(
+            (node?.attrs as { relPath: string; title: string } | undefined) ?? {
+              relPath: current.relPath,
+              title,
+            },
+          )
+        }
+      }
+
+      const startEditing = (): void => {
+        if (editing) return
+        const current = node.attrs as { relPath: string; title: string }
+        const input = document.createElement('input')
+        input.className = 'nb-pagelink-input'
+        input.value = current.title
+        dom.textContent = ''
+        dom.appendChild(input)
+        input.focus()
+        input.select()
+
+        let settled = false
+        const finish = (save: boolean): void => {
+          if (settled) return
+          settled = true
+          const value = input.value
+          input.remove()
+          if (save) void commit(value)
+          else paint(current)
+        }
+
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            finish(true)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            finish(false)
+          }
+        })
+        input.addEventListener('blur', () => finish(true))
+        input.addEventListener('click', (event) => event.stopPropagation())
+        input.addEventListener('dblclick', (event) => event.stopPropagation())
+      }
+
+      // Single click opens, double-click renames: the open is delayed just long
+      // enough for a second click to cancel it.
+      let clickTimer: number | null = null
+      const open = (): void => {
+        const current = node.attrs as { relPath: string; title: string }
+        void useApp.getState().openPage(decodeURIComponent(current.relPath).replace(/^\.\//, ''))
+      }
+
+      dom.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (clickTimer !== null) return
+        clickTimer = window.setTimeout(() => {
+          clickTimer = null
+          open()
+        }, 230)
+      })
+
+      dom.addEventListener('dblclick', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (clickTimer !== null) {
+          window.clearTimeout(clickTimer)
+          clickTimer = null
+        }
+        startEditing()
+      })
+
+      return { dom, stopEvent: (event) => event.type === 'keydown' && editing }
+    }
   },
 })

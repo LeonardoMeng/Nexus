@@ -17,3 +17,14 @@
   background: var(--nb-color-active);
   outline: none;
 }
+
+.nb-pagelink-input {
+  font: inherit;
+  color: inherit;
+  background: var(--nb-color-bg);
+  border: 1px solid var(--nb-color-border-strong);
+  border-radius: 3px;
+  padding: 0 4px;
+  outline: none;
+  min-width: 120px;
+}

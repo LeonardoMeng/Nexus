@@ -235,7 +235,7 @@ interface AppState {
   createSubpage: (parentRelPath: string) => Promise<void>
   createChildPage: (parentRelPath: string, title: string) => Promise<PageNode | null>
   createFolder: (parentRelPath: string | null, title: string) => Promise<void>
-  renamePage: (relPath: string, title: string) => Promise<void>
+  renamePage: (relPath: string, title: string) => Promise<string>
   trashPage: (relPath: string) => Promise<void>
   movePage: (relPath: string, parentRelPath: string | null, index: number) => Promise<void>
   updateMarkdown: (markdown: string) => void
@@ -509,6 +509,7 @@ export const useApp = create<AppState>((set, get) => ({
     await get().refresh()
     const active = get().activeRel
     if (active === relPath || active === nextRel) await get().openPage(nextRel)
+    return nextRel
   },
 
   trashPage: async (relPath) => {
