@@ -3141,3 +3141,58 @@ body.is-resizing {
   color: var(--nb-color-text);
   border-color: var(--nb-color-border-strong);
 }
+
+/* ---------- learn: forms ---------- */
+
+.modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.formfield {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.formfield__label {
+  font-size: var(--nb-font-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nb-color-text-faint);
+}
+
+.formfield__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.chip.is-on {
+  background: var(--nb-color-text);
+  color: var(--nb-color-bg);
+}
+
+.formfield__path {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.rowaction {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--nb-radius-sm);
+  color: var(--nb-color-text-faint);
+  font-size: var(--nb-font-small);
+  line-height: 1;
+}
+
+.rowaction:hover {
+  background: var(--nb-color-hover);
+  color: var(--nb-color-text);
+}

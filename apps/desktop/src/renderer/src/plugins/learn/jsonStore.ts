@@ -137,6 +137,14 @@ export class JsonPointStore implements PointStore {
     })
   }
 
+  removeTopic(key: string): Promise<void> {
+    return this.run(async () => {
+      const list = await this.loadTopics()
+      this.topics = list.filter((topic) => topic.key !== key)
+      await this.port.write(TOPICS_FILE, JSON.stringify({ version: SCHEMA_VERSION, topics: this.topics }, null, 2))
+    })
+  }
+
   remove(id: string): Promise<void> {
     return this.run(async () => {
       const list = await this.loadPoints()

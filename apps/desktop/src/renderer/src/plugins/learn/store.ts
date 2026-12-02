@@ -28,6 +28,7 @@ export interface PointStore {
   /** Topics that were imported and accepted by the user. */
   allTopics(): Promise<StoredTopic[]>
   upsertTopics(topics: StoredTopic[]): Promise<{ created: number; updated: number }>
+  removeTopic(key: string): Promise<void>
 
   /** Append one review. Must never rewrite history. */
   log(entry: ReviewLog): Promise<void>

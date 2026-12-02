@@ -6,6 +6,7 @@ import type { PluginHostApi } from '../types'
 import { useLearn } from './useLearn.ts'
 import { PointsTable } from './PointsTable'
 import { TopicsPanel } from './TopicsPanel'
+import { PointDialog, TopicDialog } from './Dialogs'
 import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
@@ -13,6 +14,8 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   const { store, points, topics, storedTopics, reload } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopic, setPracticeTopic] = useState<string | null>(null)
+  const [pointDialog, setPointDialog] = useState(false)
+  const [topicDialog, setTopicDialog] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   if (screen === 'points') {
@@ -20,7 +23,26 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
       <div className="plugin-page">
         <h1>{t('plugin.learn.points')}</h1>
         <p className="plugin-page__lead">{t('plugin.learn.pointsLead')}</p>
-        <PointsTable points={points} topics={topics} onImport={() => setImportOpen(true)} />
+        <PointsTable
+          points={points}
+          topics={topics}
+          onImport={() => setImportOpen(true)}
+          onNew={() => setPointDialog(true)}
+          onDelete={(point) => {
+            if (!window.confirm(t('plugin.learn.confirmDeletePoint', { name: point.name }))) return
+            void store.remove(point.id).then(reload)
+          }}
+        />
+        {pointDialog && (
+          <PointDialog
+            topics={storedTopics}
+            onClose={() => setPointDialog(false)}
+            onSave={async (point) => {
+              await store.upsert([point])
+              await reload()
+            }}
+          />
+        )}
         {importOpen && (
           <ImportDialog
             existing={points}
@@ -68,9 +90,16 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
 
   if (screen === 'topics') {
     return (
+      <>
       <TopicsPanel
         topics={storedTopics}
         points={points}
+        onNew={() => setTopicDialog(true)}
+        onDelete={(topic) => {
+          const name = topic.path.at(-1) ?? topic.key
+          if (!window.confirm(t('plugin.learn.confirmDeleteTopic', { name }))) return
+          void store.removeTopic(topic.key).then(reload)
+        }}
         onPractice={(key) => {
           setPracticeTopic(key)
           setScreen('review')
@@ -81,6 +110,17 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
           await reload()
         }}
       />
+      {topicDialog && (
+        <TopicDialog
+          topics={storedTopics}
+          onClose={() => setTopicDialog(false)}
+          onSave={async (topic) => {
+            await store.upsertTopics([topic])
+            await reload()
+          }}
+        />
+      )}
+      </>
     )
   }
 

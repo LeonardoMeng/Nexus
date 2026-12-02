@@ -34,6 +34,8 @@ export interface StoredTopic {
   level: number
   pageRel: string
   importedAt: string
+  /** Cross-scope grouping label (e.g. "python"); optional. */
+  concept?: string
 }
 
 export interface ReviewLog {

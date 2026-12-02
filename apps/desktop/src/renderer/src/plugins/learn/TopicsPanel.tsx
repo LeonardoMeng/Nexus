@@ -40,11 +40,15 @@ export function TopicsPanel({
   points,
   onPractice,
   onImport,
+  onNew,
+  onDelete,
 }: {
   topics: StoredTopic[]
   points: Point[]
   onPractice: (topicKey: string) => void
   onImport: (points: Point[], topics: StoredTopic[]) => Promise<void>
+  onNew: () => void
+  onDelete: (topic: StoredTopic) => void
 }): JSX.Element {
   const t = useT()
   const [view, setView] = useState<'tree' | 'table'>('tree')
@@ -82,12 +86,11 @@ export function TopicsPanel({
       <p className="plugin-page__lead">{t('plugin.learn.topicsViewLead')}</p>
 
       <div className="plugin-toolbar">
-        <button
-          type="button"
-          className="plugin-button plugin-button--primary"
-          onClick={() => setImportOpen(true)}
-        >
-          <PlusIcon size={13} /> {t('plugin.learn.importButton')}
+        <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
+          <PlusIcon size={13} /> {t('plugin.learn.newTopic')}
+        </button>
+        <button type="button" className="plugin-button" onClick={() => setImportOpen(true)}>
+          {t('plugin.learn.importButton')}
         </button>
         <div className="segmented">
           {(['tree', 'table'] as const).map((mode) => (
@@ -117,6 +120,7 @@ export function TopicsPanel({
                 <th>{t('plugin.learn.colParent')}</th>
                 <th>{t('plugin.learn.colLevel')}</th>
                 <th>{t('plugin.learn.colPoints')}</th>
+                <th aria-label="actions" />
               </tr>
             </thead>
             <tbody>
@@ -130,6 +134,16 @@ export function TopicsPanel({
                     </td>
                     <td className="ptable__muted">H{topic.level}</td>
                     <td className="ptable__muted">{countByTopic.get(topic.id) ?? 0}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="rowaction"
+                        aria-label={t('plugin.learn.delete')}
+                        onClick={() => onDelete(topic)}
+                      >
+                        ×
+                      </button>
+                    </td>
                   </tr>
                 ))}
             </tbody>

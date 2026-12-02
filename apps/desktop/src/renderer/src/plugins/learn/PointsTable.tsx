@@ -24,10 +24,14 @@ export function PointsTable({
   points,
   topics,
   onImport,
+  onNew,
+  onDelete,
 }: {
   points: Point[]
   topics: Topic[]
   onImport: () => void
+  onNew: () => void
+  onDelete: (point: Point) => void
 }): JSX.Element {
   const t = useT()
   const [search, setSearch] = useState('')
@@ -93,8 +97,11 @@ export function PointsTable({
   return (
     <div className="ptable">
       <div className="ptable__bar">
-        <button type="button" className="plugin-button plugin-button--primary" onClick={onImport}>
-          <PlusIcon size={13} /> {t('plugin.learn.importButton')}
+        <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
+          <PlusIcon size={13} /> {t('plugin.learn.newPoint')}
+        </button>
+        <button type="button" className="plugin-button" onClick={onImport}>
+          {t('plugin.learn.importButton')}
         </button>
 
         <button
@@ -186,7 +193,10 @@ export function PointsTable({
                 <button
                   type="button"
                   className="plugin-button"
-                  onClick={() => setFilters(EMPTY)}
+                  onClick={() => {
+                    setFilters(EMPTY)
+                    setFilterOpen(false)
+                  }}
                 >
                   {t('plugin.learn.clearFilters')}
                 </button>
@@ -211,6 +221,7 @@ export function PointsTable({
                 {header('mastery', t('plugin.learn.colMastery'))}
                 {header('reviews', t('plugin.learn.colReviews'))}
                 {header('due', t('plugin.learn.colDue'))}
+                <th aria-label="actions" />
               </tr>
             </thead>
             <tbody>
@@ -239,6 +250,19 @@ export function PointsTable({
                   <td className="ptable__muted">{point.reviews}</td>
                   <td className="ptable__muted">
                     {point.dueAt ? point.dueAt.slice(0, 10) : t('plugin.learn.never')}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="rowaction"
+                      aria-label={t('plugin.learn.delete')}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onDelete(point)
+                      }}
+                    >
+                      ×
+                    </button>
                   </td>
                 </tr>
               ))}

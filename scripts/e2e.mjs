@@ -1155,9 +1155,7 @@ try {
   // Topics: import a JSON outline, then switch between tree and table.
   await page.locator('.pluginmenu__item', { hasText: 'Topics' }).click()
   await page.waitForTimeout(400)
-  await page.locator('.ptable__bar .plugin-button--primary, .plugin-toolbar .plugin-button--primary')
-    .first()
-    .click()
+  await page.locator('.plugin-toolbar .plugin-button', { hasText: 'Import' }).click()
   await page.waitForTimeout(300)
   check('Topics 导入弹窗打开', (await page.locator('.modal').count()) === 1)
   await page.locator('.modal__foot .plugin-button--primary').isDisabled()
@@ -1179,6 +1177,14 @@ try {
   await page.locator('.modal__foot .plugin-button--primary').click()
   await page.waitForTimeout(800)
   check('树形视图列出主题', (await page.locator('.topicrow').count()) === 3)
+  // Create a topic through the dialog, with a parent.
+  await page.locator('.plugin-toolbar .plugin-button--primary').click()
+  await page.waitForTimeout(300)
+  await page.locator('.modal__form input').first().fill('Deep Learning')
+  await page.locator('.modal__foot .plugin-button--primary').click()
+  await page.locator('.modal').waitFor({ state: 'detached', timeout: 15000 })
+  check('新建主题出现在树里', (await page.locator('.topicrow').count()) === 4)
+
   await page.locator('.segmented__item', { hasText: 'Table' }).click()
   await page.waitForTimeout(300)
   check('表格视图有父级列', (await page.locator('.ptable__table th').allTextContents()).includes('Parent'))
@@ -1190,7 +1196,7 @@ try {
   // Knowledge points: import through the modal, then check the table.
   await page.locator('.pluginmenu__item', { hasText: 'Knowledge points' }).click()
   await page.waitForTimeout(500)
-  await page.locator('.ptable__bar .plugin-button--primary').click()
+  await page.locator('.ptable__bar .plugin-button', { hasText: 'Import' }).click()
   await page.waitForTimeout(300)
   check('导入弹窗打开', (await page.locator('.modal').count()) === 1)
   await page.locator('.modal__body').fill(
@@ -1239,6 +1245,23 @@ try {
   await page.locator('.filterpanel select').nth(2).selectOption('reviewed')
   await page.waitForTimeout(300)
   check('按复习情况筛选生效', (await page.locator('.ptable__table tbody tr').count()) === 0)
+  // Clear the filter, otherwise the row created below is hidden by it.
+  await page.locator('.filterpanel .plugin-button').click()
+  await page.waitForTimeout(300)
+
+  // Create a point through the dialog.
+  await page.locator('.ptable__bar .plugin-button--primary').click()
+  await page.waitForTimeout(300)
+  await page.locator('.modal__form input').first().fill('Cross-Entropy')
+  await page.locator('.modal__form textarea').first().fill('Measures the gap between two distributions')
+  await page.locator('.modal__foot .plugin-button--primary').click()
+  await page.locator('.modal').waitFor({ state: 'detached', timeout: 15000 })
+  check('新建知识点出现在表格里', (await page.locator('.ptable__table tbody tr').count()) === 3)
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.locator('.ptable__table tbody tr .rowaction').first().click()
+  await page.waitForTimeout(700)
+  check('删除知识点生效', (await page.locator('.ptable__table tbody tr').count()) === 2)
 
   const learnPoints = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),
