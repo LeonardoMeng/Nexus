@@ -90,16 +90,26 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
       <div className="sidebar__panel" key={plugin ? `plugin-${plugin.id}` : navSection}>
         {plugin && (
           <nav className="pluginmenu">
-            {plugin.screens.map((screen) => (
-              <button
-                key={screen.id}
-                type="button"
-                className={`pluginmenu__item${screen.id === pluginScreen ? ' is-active' : ''}`}
-                onClick={() => setPluginScreen(screen.id)}
-              >
-                {t(screen.titleKey)}
-              </button>
-            ))}
+            {plugin.screens.map((screen, index) => {
+              const previous = plugin.screens[index - 1]
+              const startsGroup = Boolean(screen.groupKey) && screen.groupKey !== previous?.groupKey
+              return (
+                <div key={screen.id}>
+                  {startsGroup && (
+                    <div className="pluginmenu__group">{t(screen.groupKey as never)}</div>
+                  )}
+                  <button
+                    type="button"
+                    className={`pluginmenu__item${screen.id === pluginScreen ? ' is-active' : ''}${
+                      screen.groupKey ? ' pluginmenu__item--nested' : ''
+                    }`}
+                    onClick={() => setPluginScreen(screen.id)}
+                  >
+                    {t(screen.titleKey)}
+                  </button>
+                </div>
+              )
+            })}
           </nav>
         )}
 

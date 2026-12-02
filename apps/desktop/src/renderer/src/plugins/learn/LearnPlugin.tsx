@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import type { PluginHostApi } from '../types'
@@ -6,7 +6,8 @@ import { useLearn } from './useLearn.ts'
 import { diffTopics, retargetPoints, type TopicDiff } from './topics.ts'
 import type { StoredTopic } from './types.ts'
 import { mergeByName } from './jsonStore.ts'
-import { nameKey, type Point } from './types.ts'
+import type { Point } from './types.ts'
+import { PointsTable } from './PointsTable'
 
 /** Parses an import payload produced by the plugin's prompt. */
 function parseImport(raw: string): { points: Point[]; error: string | null } {
@@ -44,22 +45,11 @@ function parseImport(raw: string): { points: Point[]; error: string | null } {
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
   const { store, points, topics, loading, reload, scan } = useLearn(api)
-  const [search, setSearch] = useState('')
   const [draft, setDraft] = useState('')
   const [preview, setPreview] = useState<{ created: number; merged: number; points: Point[] } | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [topicDiff, setTopicDiff] = useState<TopicDiff | null>(null)
   const [topicBusy, setTopicBusy] = useState(false)
-
-  const visible = useMemo(() => {
-    const query = nameKey(search)
-    if (!query) return points
-    return points.filter((point) =>
-      nameKey(`${point.name} ${point.aliases.join(' ')} ${point.statement}`).includes(query),
-    )
-  }, [points, search])
-
-  const topicTitle = new Map(topics.map((topic) => [topic.id, topic.path.join(' / ')]))
 
   if (screen === 'points') {
     return (
@@ -67,37 +57,10 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         <h1>{t('plugin.learn.points')}</h1>
         <p className="plugin-page__lead">{t('plugin.learn.pointsLead')}</p>
 
-        <div className="plugin-toolbar">
-          <input
-            className="plugin-input"
-            placeholder={t('plugin.learn.search')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <span className="plugin-count">{t('plugin.learn.count', { n: visible.length })}</span>
-        </div>
-
         {loading ? (
           <p className="plugin-page__meta">{t('plugin.learn.loading')}</p>
-        ) : visible.length === 0 ? (
-          <p className="plugin-page__meta">{t('plugin.learn.empty')}</p>
         ) : (
-          <ul className="pointlist">
-            {visible.map((point) => (
-              <li key={point.id} className="pointlist__item">
-                <div className="pointlist__head">
-                  <span className="pointlist__name">{point.name}</span>
-                  <span className="pointlist__mastery">{Math.round(point.mastery * 100)}%</span>
-                </div>
-                <p className="pointlist__statement">{point.statement}</p>
-                {point.topics.length > 0 && (
-                  <p className="pointlist__topics">
-                    {point.topics.map((id) => topicTitle.get(id) ?? id).join(' · ')}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <PointsTable points={points} topics={topics} />
         )}
 
         <section className="plugin-import">
@@ -151,6 +114,35 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
             {importError && <span className="plugin-error">{importError}</span>}
           </div>
         </section>
+      </div>
+    )
+  }
+
+  if (screen === 'dashboard') {
+    const mastered = points.filter((point) => point.mastery >= 0.7).length
+    const started = points.filter((point) => point.reviews > 0).length
+    return (
+      <div className="plugin-page">
+        <h1>{t('plugin.learn.dashboard')}</h1>
+        <p className="plugin-page__lead">{t('plugin.learn.dashboardLead')}</p>
+        <dl className="plugin-facts">
+          <div>
+            <dt>{t('plugin.learn.pointsCount')}</dt>
+            <dd>{points.length}</dd>
+          </div>
+          <div>
+            <dt>{t('plugin.learn.started')}</dt>
+            <dd>{started}</dd>
+          </div>
+          <div>
+            <dt>{t('plugin.learn.mastered')}</dt>
+            <dd>{mastered}</dd>
+          </div>
+          <div>
+            <dt>{t('plugin.learn.topics')}</dt>
+            <dd>{topics.length}</dd>
+          </div>
+        </dl>
       </div>
     )
   }

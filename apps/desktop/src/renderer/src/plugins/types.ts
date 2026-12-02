@@ -32,6 +32,8 @@ export interface PluginScreen {
   id: string
   titleKey: MessageKey
   icon?: ReactNode
+  /** Optional section label; screens with the same group are listed together. */
+  groupKey?: MessageKey
 }
 
 export interface PluginDefinition {

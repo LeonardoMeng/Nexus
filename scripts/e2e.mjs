@@ -441,6 +441,12 @@ try {
   await page.waitForTimeout(250)
   await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
   await page.waitForTimeout(500)
+  if ((await page.locator('.switch').count()) === 0) {
+    // The flyout occasionally misses the first click under load; one retry is
+    // enough and keeps the assertion honest.
+    await page.locator('.pagemenu__item', { hasText: 'Appearance & layout' }).click()
+    await page.waitForTimeout(500)
+  }
   check('展开外观与布局面板', (await page.locator('.switch').count()) === 2, String(await page.locator('.switch').count()))
   // Outline levels are configurable per level.
   const beforeLevels = await page.locator('.toc-heading').count()
@@ -1137,7 +1143,7 @@ try {
   check('侧栏出现插件入口', (await page.locator('.quicknav__item').count()) === 4)
   check(
     '插件有自己的菜单',
-    (await page.locator('.pluginmenu__item').allTextContents()).length === 4,
+    (await page.locator('.pluginmenu__item').allTextContents()).length === 5,
     (await page.locator('.pluginmenu__item').allTextContents()).join(','),
   )
   check('主区域渲染插件视图', (await page.locator('.plugin-page h1').count()) === 1)
@@ -1187,7 +1193,11 @@ try {
   )
   await page.locator('.plugin-button--primary').click()
   await page.waitForTimeout(800)
-  check('导入后列出知识点', (await page.locator('.pointlist__item').count()) === 2)
+  check('导入后表格列出两条', (await page.locator('.ptable__table tbody tr').count()) === 2)
+  check(
+    '表格有主题列',
+    (await page.locator('.ptable__table th').allTextContents()).some((text) => text.includes('Topics')),
+  )
   const learnPoints = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),
   )

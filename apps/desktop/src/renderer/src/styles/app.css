@@ -2819,3 +2819,111 @@ body.is-resizing {
   flex: 0 0 auto;
   color: var(--nb-color-text-faint);
 }
+
+/* ---------- learn: points table ---------- */
+
+.pluginmenu__group {
+  padding: 12px 8px 4px;
+  font-size: var(--nb-font-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nb-color-text-faint);
+}
+
+.pluginmenu__item--nested {
+  padding-left: 18px;
+}
+
+.plugin-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--nb-radius-sm);
+  border: 1px solid var(--nb-color-border-strong);
+  background: var(--nb-color-bg);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.ptable {
+  margin: 0 0 28px;
+}
+
+.ptable__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ptable__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--nb-font-small);
+}
+
+.ptable__table th {
+  padding: 6px 8px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--nb-color-text-faint);
+  border-bottom: 1px solid var(--nb-color-border);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ptable__table th.is-sorted {
+  color: var(--nb-color-text);
+}
+
+.ptable__table td {
+  padding: 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--nb-color-border);
+  color: var(--nb-color-text);
+}
+
+.ptable__table tr.is-clickable:hover td {
+  background: var(--nb-color-hover);
+  cursor: pointer;
+}
+
+.ptable__name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ptable__statement {
+  color: var(--nb-color-text-muted);
+  line-height: 1.5;
+}
+
+.ptable__muted {
+  color: var(--nb-color-text-faint);
+  white-space: nowrap;
+}
+
+.ptable__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--nb-color-active);
+  color: var(--nb-color-text-muted);
+  font-size: var(--nb-font-micro);
+  white-space: nowrap;
+}
+
+.mastery {
+  font-variant-numeric: tabular-nums;
+  color: var(--nb-color-text-muted);
+}
+
+.mastery.is-high {
+  color: var(--nb-color-text);
+  font-weight: 600;
+}

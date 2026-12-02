@@ -14,9 +14,10 @@ export const PLUGINS: PluginDefinition[] = [
     titleKey: 'plugin.learn.title',
     icon: <BookOpenIcon size={15} />,
     screens: [
+      { id: 'dashboard', titleKey: 'plugin.learn.dashboard' },
       { id: 'review', titleKey: 'plugin.learn.review' },
-      { id: 'points', titleKey: 'plugin.learn.points' },
-      { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
+      { id: 'topics', titleKey: 'plugin.learn.topicsMenu', groupKey: 'plugin.learn.atlas' },
+      { id: 'points', titleKey: 'plugin.learn.points', groupKey: 'plugin.learn.atlas' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,
