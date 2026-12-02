@@ -66,6 +66,14 @@ export const zh = {
   'size.default': '默认',
   'size.large': '大',
 
+  'git.checking': '正在检查仓库…',
+  'git.noRepo': '不是 Git 仓库',
+  'git.noRepoHint': '这个工作区还没有纳入 Git。初始化后笔记就有了版本历史。',
+  'git.changes': '{n} 处改动',
+  'git.branch': '分支',
+  'git.sync': '上游',
+  'git.moreFiles': '还有 {n} 个',
+
   'plugin.learn.title': '学习',
   'plugin.learn.review': '今日复习',
   'plugin.learn.reviewLead': '用自己的话回答，由模型判分。',

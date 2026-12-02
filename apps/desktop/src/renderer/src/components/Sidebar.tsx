@@ -1,18 +1,11 @@
 import type { JSX } from 'react'
-import {
-  CalendarIcon,
-  ChatIcon,
-  ChevronDownIcon,
-  GearIcon,
-  HomeIcon,
-  PersonIcon,
-  SearchIcon,
-} from './Icons'
+import { CalendarIcon, ChatIcon, HomeIcon, SearchIcon } from './Icons'
 import { PageTree } from './PageTree'
 import { ChatPanel } from './ChatPanel'
 import { useApp } from '../store'
 import { useT } from '../i18n'
 import { FolderIcon, NexusMark, PlusIcon } from './Icons'
+import { RepoFooter } from './RepoFooter'
 import { PLUGINS } from '../plugins/registry'
 
 export function Sidebar({ width }: { width: number }): JSX.Element {
@@ -158,19 +151,7 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
         )}
       </div>
 
-        <div className="sidebar__footer">
-        <div className="account">
-          <span className="account__avatar">L</span>
-          <span className="account__name">Lingjun Meng's …</span>
-          <ChevronDownIcon size={12} />
-          <button className="iconbtn iconbtn--sm" type="button" aria-label="Invite">
-            <PersonIcon size={13} />
-          </button>
-          <button className="iconbtn iconbtn--sm" type="button" aria-label={t('sidebar.more')}>
-            <GearIcon size={13} />
-          </button>
-        </div>
-        </div>
+        <RepoFooter />
       </div>
     </aside>
   )

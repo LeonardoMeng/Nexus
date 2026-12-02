@@ -1,6 +1,7 @@
 import { shell } from 'electron'
 import { accessSync, promises as fs } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { homedir } from 'node:os'
 import { readHistory, snapshot } from './history'
 import { noteSelfWrite } from './watcher'
 import {
@@ -47,6 +48,18 @@ const IGNORED = new Set(['node_modules', '.git', '.cache', 'out', 'dist', 'image
 const HEAD_BYTES = 8192
 
 // ---------------------------------------------------------------- path safety
+
+/**
+ * The open workspace, or the home directory when none is open yet. Used by
+ * features that must not create a workspace as a side effect.
+ */
+export function currentRoot(): string {
+  try {
+    return requireRoot()
+  } catch {
+    return homedir()
+  }
+}
 
 function requireRoot(): string {
   if (!root) throw new Error('no workspace open')

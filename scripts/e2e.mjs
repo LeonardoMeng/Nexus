@@ -1158,7 +1158,16 @@ try {
   console.error('\n未捕获错误:', error.message)
   await writeFile(path.join(root, '.cache', 'e2e-error.png'), await page.screenshot()).catch(() => {})
 } finally {
-    console.log('\n[27] 插件外壳')
+    console.log('\n[26b] 仓库状态')
+  const footer = await page.locator('.repofooter__label').textContent()
+  check('左下角显示仓库状态', (footer ?? '').length > 0, footer ?? '')
+  await page.locator('.repofooter__button').click()
+  await page.waitForTimeout(400)
+  check('弹出仓库面板', (await page.locator('.repofooter__popover').count()) === 1)
+  await page.locator('.repofooter__scrim').click()
+  await page.waitForTimeout(200)
+
+  console.log('\n[27] 插件外壳')
   await page.locator('.quicknav__item').last().click()
   await page.waitForTimeout(500)
   check('侧栏出现插件入口', (await page.locator('.quicknav__item').count()) === 4)

@@ -52,6 +52,9 @@ const api: DesktopApi = {
     read: (relPath, id) => ipcRenderer.invoke('history:read', relPath, id),
     restore: (relPath, id) => ipcRenderer.invoke('history:restore', relPath, id),
   },
+  git: {
+    status: () => ipcRenderer.invoke('git:status'),
+  },
   plugins: {
     list: (pluginId) => ipcRenderer.invoke('plugin:list', pluginId),
     read: (pluginId, file) => ipcRenderer.invoke('plugin:read', pluginId, file),

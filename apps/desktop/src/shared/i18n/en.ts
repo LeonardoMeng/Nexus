@@ -82,6 +82,15 @@ export const en = {
   'rail.resizeRail': 'Resize panel',
   'menu.rightRail': 'Right panel',
 
+  // ---- git ---------------------------------------------------------------
+  'git.checking': 'Checking repository…',
+  'git.noRepo': 'Not a repository',
+  'git.noRepoHint': 'This workspace is not tracked by git yet. Initialising one keeps your notes versioned.',
+  'git.changes': '{n} change(s)',
+  'git.branch': 'Branch',
+  'git.sync': 'Upstream',
+  'git.moreFiles': '+{n} more',
+
   // ---- plugins ----------------------------------------------------------
   'plugin.learn.title': 'Learn',
   'plugin.learn.review': 'Review',

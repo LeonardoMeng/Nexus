@@ -5,6 +5,7 @@ import { startWatching, stopWatching } from './watcher'
 import {
   createChildPage,
   createFolder,
+  currentRoot,
   createPage,
   currentWorkspace,
   initWorkspace,
@@ -22,10 +23,10 @@ import {
   type WorkspaceInfo,
 } from './workspace'
 import { loadState, saveState } from './state'
+import { gitStatus } from './git'
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
-import { app } from 'electron'
 import { join } from 'node:path'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -81,9 +82,10 @@ export function registerIpc(): void {
    */
   const pluginDir = async (pluginId: string): Promise<string> => {
     if (!/^[a-z0-9][a-z0-9-]*$/i.test(pluginId)) throw new Error('invalid plugin id')
-    // Test/automation runs point this at a temp folder; normally it follows the
-    // person across workspaces.
-    const base = process.env.NL_PLUGIN_ROOT ?? join(app.getPath('home'), '.nexus', 'plugins')
+    // Plugin data lives inside the workspace (`.nexus/plugins/<id>`), so a
+    // commit carries the learning progress along with the notes. The scan skips
+    // dot-directories, so it never shows up as a page.
+    const base = process.env.NL_PLUGIN_ROOT ?? join(currentRoot(), '.nexus', 'plugins')
     const dir = join(base, pluginId)
     await mkdir(dir, { recursive: true })
     return dir
@@ -106,6 +108,8 @@ export function registerIpc(): void {
   ipcMain.handle('plugin:write', async (_event, pluginId: string, file: string, contents: string) => {
     await writeFile(await pluginFile(pluginId, file), contents, 'utf8')
   })
+
+  ipcMain.handle('git:status', async () => gitStatus())
 
   ipcMain.handle('app:set-locale', (_event, locale: Locale) => {
     currentLocale = locale

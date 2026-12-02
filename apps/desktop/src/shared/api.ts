@@ -84,7 +84,19 @@ export interface DesktopApi {
     read(relPath: string, id: string): Promise<string>
     restore(relPath: string, id: string): Promise<void>
   }
-  /** Per-plugin storage under `~/.nexus/plugins/<id>/`. */
+  git: {
+    status(): Promise<{
+      isRepo: boolean
+      root: string
+      branch: string
+      ahead: number
+      behind: number
+      upstream: string | null
+      changes: { status: string; path: string }[]
+      lastCommit: string | null
+    }>
+  }
+  /** Per-plugin storage under `<workspace>/.nexus/plugins/<id>/`. */
   plugins: {
     list(pluginId: string): Promise<string[]>
     read(pluginId: string, file: string): Promise<string | null>

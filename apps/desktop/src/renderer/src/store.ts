@@ -217,6 +217,16 @@ interface AppState {
   focusTitle: boolean
   tabs: string[]
   navSection: 'home' | 'chat' | 'calendar'
+  git: {
+    isRepo: boolean
+    root: string
+    branch: string
+    ahead: number
+    behind: number
+    upstream: string | null
+    changes: { status: string; path: string }[]
+    lastCommit: string | null
+  } | null
   /** Active plugin in the main area (null = the page editor). */
   activePlugin: string | null
   pluginScreen: string
@@ -256,6 +266,7 @@ interface AppState {
   setRailTab: (id: string) => void
   toggleOutlineLevel: (level: number) => void
   setNavSection: (section: 'home' | 'chat' | 'calendar') => void
+  refreshGit: () => Promise<void>
   openPlugin: (id: string, screen?: string) => void
   closePlugin: () => void
   setPluginScreen: (screen: string) => void
@@ -361,6 +372,7 @@ export const useApp = create<AppState>((set, get) => ({
   focusTitle: false,
   tabs: restoreTabs().tabs,
   navSection: 'home',
+  git: null,
   activePlugin: null,
   pluginScreen: 'review',
   textPreset: resolveInitialPreset(),
@@ -397,6 +409,7 @@ export const useApp = create<AppState>((set, get) => ({
   refresh: async () => {
     const pages = await window.api.pages.scan()
     set({ pages })
+    void get().refreshGit()
     // Drop tabs whose page disappeared (deleted outside the app).
     const existing = new Set(flattenPages(pages).map((page) => page.relPath))
     const tabs = get().tabs.filter((tab) => existing.has(tab))
@@ -620,6 +633,14 @@ export const useApp = create<AppState>((set, get) => ({
       set({ outlines: { ...get().outlines, [relPath]: [] } })
     } finally {
       outlineInFlight.delete(relPath)
+    }
+  },
+
+  refreshGit: async () => {
+    try {
+      set({ git: await window.api.git.status() })
+    } catch {
+      set({ git: null })
     }
   },
 
