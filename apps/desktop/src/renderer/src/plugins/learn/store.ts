@@ -1,4 +1,4 @@
-import type { DataPort, LearnSettings, Point, ReviewLog, StoredTopic } from './types.ts'
+import type { DataPort, LearnSettings, Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
 /**
  * Storage contract.
@@ -24,6 +24,10 @@ export interface PointStore {
   upsert(points: Point[]): Promise<{ created: number; updated: number }>
 
   remove(id: string): Promise<void>
+
+  allQuestions(): Promise<Question[]>
+  upsertQuestions(questions: Question[]): Promise<{ created: number; updated: number }>
+  removeQuestion(id: string): Promise<void>
 
   /** Topics that were imported and accepted by the user. */
   allTopics(): Promise<StoredTopic[]>

@@ -3304,3 +3304,44 @@ body.is-resizing {
   font-size: var(--nb-font-small);
   color: var(--nb-color-text-muted);
 }
+
+/* ---------- learn: practice start ---------- */
+
+.startcard {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 18px 20px;
+  margin: 16px 0;
+  border-radius: var(--nb-radius-md);
+  background: var(--nb-color-field);
+}
+
+.startcard__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.startcard__value {
+  font-size: var(--nb-h2-size);
+  font-weight: 700;
+  color: var(--nb-color-text);
+}
+
+.startcard__label {
+  font-size: var(--nb-font-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nb-color-text-faint);
+}
+
+.startcard__action {
+  margin-left: auto;
+}
+
+.report__reference {
+  margin: 0 0 8px;
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-muted);
+}

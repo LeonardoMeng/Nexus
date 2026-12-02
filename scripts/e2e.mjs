@@ -1267,22 +1267,24 @@ try {
   await page.waitForTimeout(700)
   check('删除知识点生效', (await page.locator('.ptable__table tbody tr').count()) === 2)
 
-  // Review: answer every question, then the report appears.
+  // Review: submit the paper, then the report appears.
   await page.locator('.pluginmenu__item', { hasText: 'Review' }).click()
   await page.waitForTimeout(600)
-  check('复习出题', (await page.locator('.question__prompt').count()) === 1)
+  check('练习有开始卡片', (await page.locator('.startcard').count()) === 1)
+  await page.locator('.plugin-button', { hasText: 'Start review' }).click()
+  await page.waitForTimeout(400)
+  check('进入答题', (await page.locator('.question__prompt').count()) === 1)
   for (let round = 0; round < 6; round += 1) {
-    if ((await page.locator('.report').count()) > 0) break
+    if ((await page.locator('.question__input').count()) === 0) break
     await page.locator('.question__input').fill('用 QKV 计算相关性')
-    await page.locator('.plugin-button', { hasText: 'Submit' }).click()
-    await page.waitForTimeout(350)
-    if (round === 0) check('提交后显示评分', (await page.locator('.grade__score').count()) === 1)
-    const seeReport = page.locator('.plugin-button', { hasText: 'See report' })
-    if ((await seeReport.count()) > 0) await seeReport.click()
+    const submit = page.locator('.plugin-button', { hasText: 'Submit' })
+    if ((await submit.count()) > 0) await submit.click()
     else await page.locator('.plugin-button', { hasText: 'Next' }).click()
-    await page.waitForTimeout(450)
+    await page.waitForTimeout(350)
   }
+  check('交卷后不显示单题评分', (await page.locator('.grade__score').count()) === 0)
   check('结束后显示报表', (await page.locator('.report').count()) === 1)
+  check('报表有评分', (await page.locator('.report__score').count()) >= 1)
   await page.locator('.report__bookmark input').first().check()
   await page.locator('.plugin-button', { hasText: 'Save results' }).click()
   await page.waitForTimeout(1200)
@@ -1291,6 +1293,14 @@ try {
     'utf8',
   ).catch(() => '')
   check('复习记录写入日志', learnLog.trim().split('\n').length >= 1, learnLog.slice(0, 40))
+  const learnQuestions = JSON.parse(
+    await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'questions.json'), 'utf8'),
+  )
+  check(
+    '题目统计已更新',
+    learnQuestions.questions.some((question) => question.attempts > 0),
+    JSON.stringify(learnQuestions.questions.map((q) => q.attempts)),
+  )
 
   const learnPoints = JSON.parse(
     await readFile(path.join(root, '.cache', 'plugin-root', 'learn', 'points.json'), 'utf8'),

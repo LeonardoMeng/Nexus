@@ -1,5 +1,6 @@
 import { gradeAnswer, terms } from '../apps/desktop/src/renderer/src/plugins/learn/grade.ts'
 import { pickQueue, applyAnswer } from '../apps/desktop/src/renderer/src/plugins/learn/session.ts'
+import { ensureQuestions, pickQuestionQueue, inMistakeBook } from '../apps/desktop/src/renderer/src/plugins/learn/questions.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -60,6 +61,28 @@ chk('答对提升掌握度', after.mastery === 0.3, String(after.mastery))
 chk('复习次数加一', after.reviews === 1)
 chk('排定下次时间', typeof after.dueAt === 'string' && Date.parse(after.dueAt) > now)
 chk('原对象未被修改', before.mastery === 0 && before.reviews === 0)
+
+// ---- questions -----------------------------------------------------------
+const qPoints = [
+  point('p1', { mastery: 0, bookmarked: true }),
+  point('p2', { mastery: 1, reviews: 3, lastReviewedAt: new Date(now).toISOString() }),
+]
+const created = ensureQuestions(qPoints, [])
+chk('每个知识点生成一道题', created.length === 2, String(created.length))
+chk('题目关联知识点', created[0].pointId === 'p1')
+chk('迁移书签标记', created[0].bookmarked === true)
+
+const twice = ensureQuestions(qPoints, created)
+chk('已有的不重复生成', twice.length === 0)
+
+const queueQ = pickQuestionQueue(created, qPoints, { scope: null, limit: 5, now })
+chk('新题排在前面', queueQ[0].pointId === 'p1', queueQ.map((q) => q.pointId).join(','))
+chk('范围过滤', pickQuestionQueue(created, qPoints, { scope: 'python', limit: 5, now }).length === 0)
+chk('上限截断', pickQuestionQueue(created, qPoints, { scope: null, limit: 1, now }).length === 1)
+
+chk('答错进错题本', inMistakeBook({ ...created[1], wrongCount: 1 }) === true)
+chk('手动标记进错题本', inMistakeBook({ ...created[1], bookmarked: true }) === true)
+chk('没答错也没标记不进', inMistakeBook(created[1]) === false)
 
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')

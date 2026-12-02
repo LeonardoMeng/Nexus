@@ -40,6 +40,31 @@ export interface StoredTopic {
   concept?: string
 }
 
+/**
+ * A question is how a point is tested; the point is what is known.
+ *
+ * One point can have several questions (English, Chinese, cloze) and mastery
+ * still lives on the point, so adding a question never splits the progress.
+ */
+export interface Question {
+  id: string
+  pointId: string | null
+  type: 'explain' | 'cloze'
+  prompt: string
+  /** What a good answer must contain. */
+  reference: string
+  origin: 'auto' | 'manual'
+  createdAt: string
+  attempts: number
+  lastScore: number | null
+  /** Times the answer scored below `wrongBelow`. */
+  wrongCount: number
+  bookmarked: boolean
+}
+
+/** A score below this counts as a miss for the mistake book. */
+export const WRONG_BELOW = 3
+
 export interface ReviewLog {
   pointId: string
   at: string
@@ -48,6 +73,7 @@ export interface ReviewLog {
   masteryAfter: number
   feedback?: string
   ms?: number
+  questionId?: string
 }
 
 export interface LearnSettings {

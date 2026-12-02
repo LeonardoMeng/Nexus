@@ -12,7 +12,7 @@ import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, topics, storedTopics, settings, reload } = useLearn(api)
+  const { store, points, questions, topics, storedTopics, settings, reload } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
   const [pointDialog, setPointDialog] = useState(false)
@@ -156,11 +156,13 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   return (
     <ReviewPanel
       points={points}
+      questions={questions}
       topics={storedTopics}
       scope={practiceTopicId}
       limit={settings?.dailyLimit ?? 20}
-      onFinished={async (updated, logs) => {
-        if (updated.length > 0) await store.upsert(updated)
+      onFinished={async (updatedPoints, updatedQuestions, logs) => {
+        if (updatedPoints.length > 0) await store.upsert(updatedPoints)
+        if (updatedQuestions.length > 0) await store.upsertQuestions(updatedQuestions)
         for (const entry of logs) await store.log(entry)
         await reload()
       }}

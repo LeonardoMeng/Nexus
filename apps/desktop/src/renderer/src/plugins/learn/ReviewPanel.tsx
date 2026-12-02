@@ -2,115 +2,165 @@ import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { gradeAnswer, type Grade } from './grade.ts'
-import { applyAnswer, pickQueue } from './session.ts'
-import type { Point, ReviewLog, StoredTopic } from './types.ts'
+import { applyAnswer } from './session.ts'
+import { pickQuestionQueue } from './questions.ts'
+import type { Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
-interface Result {
+interface Marked {
+  question: Question
   point: Point
   answer: string
   grade: Grade
   next: Point
 }
 
+type Phase = 'start' | 'answering' | 'report'
+
 /**
- * The review loop: question → answer → grade → next, then a report where the
- * learner decides what goes into the mistake book.
+ * One practice session: choose a scope, answer every question without seeing
+ * scores (an exam, not a drill), submit, then review the marked paper.
  */
 export function ReviewPanel({
   points,
+  questions,
   topics,
   scope,
   limit,
   onFinished,
 }: {
   points: Point[]
+  questions: Question[]
   topics: StoredTopic[]
   scope: string | null
   limit: number
-  onFinished: (updated: Point[], logs: ReviewLog[]) => Promise<void>
+  onFinished: (updatedPoints: Point[], updatedQuestions: Question[], logs: ReviewLog[]) => Promise<void>
 }): JSX.Element {
   const t = useT()
-  const [queue] = useState(() => pickQueue(points, { scope, limit }))
+  const [phase, setPhase] = useState<Phase>('start')
+  const [queue, setQueue] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
-  const [answer, setAnswer] = useState('')
-  const [result, setResult] = useState<Result | null>(null)
-  const [results, setResults] = useState<Result[]>([])
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [marked, setMarked] = useState<Marked[]>([])
   const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
 
+  const pointById = useMemo(() => new Map(points.map((point) => [point.id, point])), [points])
   const topicTitle = useMemo(
     () => new Map(topics.map((topic) => [topic.id, topic.path.join(' / ')])),
     [topics],
   )
+  const due = useMemo(
+    () => pickQuestionQueue(questions, points, { scope, limit: 999 }).length,
+    [questions, points, scope],
+  )
 
-  const current = queue[index] ?? null
-  const done = index >= queue.length && result === null
-
-  const submit = () => {
-    if (!current) return
-    const grade = gradeAnswer(answer, current.statement)
-    const next = applyAnswer(current, grade.score)
-    setResult({ point: current, answer, grade, next })
+  const begin = () => {
+    const picked = pickQuestionQueue(questions, points, { scope, limit })
+    setQueue(picked)
+    setAnswers({})
+    setMarked([])
+    setIndex(0)
+    setPhase(picked.length > 0 ? 'answering' : 'report')
   }
 
-  const advance = () => {
-    if (!result) return
-    setResults((list) => [...list, result])
-    setResult(null)
-    setAnswer('')
-    setIndex((value) => value + 1)
+  const submitPaper = () => {
+    const results: Marked[] = []
+    for (const question of queue) {
+      const point = question.pointId ? pointById.get(question.pointId) : undefined
+      if (!point) continue
+      const answer = answers[question.id] ?? ''
+      const grade = gradeAnswer(answer, question.reference)
+      results.push({ question, point, answer, grade, next: applyAnswer(point, grade.score) })
+    }
+    setMarked(results)
+    setPhase('report')
   }
 
-  const finish = async () => {
+  const save = async () => {
     setSaving(true)
-    const updated = results.map((item) => ({
-      ...item.next,
-      bookmarked: bookmarks[item.point.id] ?? item.next.bookmarked ?? false,
+    const updatedPoints = marked.map((item) => ({ ...item.next }))
+    const updatedQuestions = marked.map((item) => ({
+      ...item.question,
+      attempts: item.question.attempts + 1,
+      lastScore: item.grade.score,
+      wrongCount: item.question.wrongCount + (item.grade.score < 3 ? 1 : 0),
+      bookmarked: bookmarks[item.question.id] ?? item.question.bookmarked,
     }))
-    const logs: ReviewLog[] = results.map((item) => ({
+    const logs: ReviewLog[] = marked.map((item) => ({
       pointId: item.point.id,
-      at: item.next.lastReviewedAt ?? new Date().toISOString(),
+      questionId: item.question.id,
+      at: new Date().toISOString(),
       score: item.grade.score,
       masteryAfter: item.next.mastery,
       feedback: item.grade.feedback,
     }))
-    await onFinished(updated, logs)
+    await onFinished(updatedPoints, updatedQuestions, logs)
     setSaving(false)
-    setResults([])
-    setIndex(0)
+    setPhase('start')
   }
 
-  // ---- report ------------------------------------------------------------
-  if (done) {
+  // ---- start card ---------------------------------------------------------
+  if (phase === 'start') {
+    return (
+      <div className="plugin-page">
+        <h1>{t('plugin.learn.practice')}</h1>
+        <p className="plugin-page__lead">{t('plugin.learn.practiceLead')}</p>
+        <div className="startcard">
+          <div className="startcard__stat">
+            <span className="startcard__value">{due}</span>
+            <span className="startcard__label">{t('plugin.learn.dueQuestions')}</span>
+          </div>
+          <div className="startcard__stat">
+            <span className="startcard__value">{scope ? t('plugin.learn.scoped') : t('plugin.learn.allScopes')}</span>
+            <span className="startcard__label">{t('plugin.learn.scopeLabel')}</span>
+          </div>
+          <button
+            type="button"
+            className="plugin-button plugin-button--primary startcard__action"
+            disabled={due === 0}
+            onClick={begin}
+          >
+            {t('plugin.learn.startReview')}
+          </button>
+        </div>
+        <p className="plugin-page__meta">{t('plugin.learn.examHint')}</p>
+      </div>
+    )
+  }
+
+  // ---- report -------------------------------------------------------------
+  if (phase === 'report') {
     const average =
-      results.length === 0
+      marked.length === 0
         ? 0
-        : results.reduce((sum, item) => sum + item.grade.score, 0) / results.length
+        : marked.reduce((sum, item) => sum + item.grade.score, 0) / marked.length
     return (
       <div className="plugin-page">
         <h1>{t('plugin.learn.report')}</h1>
         <p className="plugin-page__lead">
-          {t('plugin.learn.reportSummary', {
-            n: results.length,
-            avg: average.toFixed(1),
-          })}
+          {marked.length === 0
+            ? t('plugin.learn.nothingToReview')
+            : t('plugin.learn.reportSummary', { n: marked.length, avg: average.toFixed(1) })}
         </p>
 
         <ul className="report">
-          {results.map((item) => (
-            <li key={item.point.id} className="report__item">
+          {marked.map((item) => (
+            <li key={item.question.id} className="report__item">
               <div className="report__head">
-                <span className="report__name">{item.point.name}</span>
+                <span className="report__name">{item.question.prompt}</span>
                 <span className="report__score">{item.grade.score} / 5</span>
               </div>
               <p className="report__answer">{item.answer || '—'}</p>
               <p className="report__feedback">{item.grade.feedback}</p>
+              <p className="report__reference">
+                {t('plugin.learn.reference')}: {item.question.reference}
+              </p>
               <label className="report__bookmark">
                 <input
                   type="checkbox"
-                  checked={bookmarks[item.point.id] ?? item.point.bookmarked ?? false}
+                  checked={bookmarks[item.question.id] ?? item.question.bookmarked}
                   onChange={(event) =>
-                    setBookmarks({ ...bookmarks, [item.point.id]: event.target.checked })
+                    setBookmarks({ ...bookmarks, [item.question.id]: event.target.checked })
                   }
                 />
                 {t('plugin.learn.addToMistakes')}
@@ -123,90 +173,73 @@ export function ReviewPanel({
           <button
             type="button"
             className="plugin-button plugin-button--primary"
-            disabled={saving}
-            onClick={() => void finish()}
+            disabled={saving || marked.length === 0}
+            onClick={() => void save()}
           >
             {t('plugin.learn.saveResults')}
+          </button>
+          <button type="button" className="plugin-button" onClick={() => setPhase('start')}>
+            {t('plugin.learn.cancel')}
           </button>
         </div>
       </div>
     )
   }
 
-  // ---- question ----------------------------------------------------------
-  if (!current) {
-    return (
-      <div className="plugin-page">
-        <h1>{t('plugin.learn.review')}</h1>
-        <p className="plugin-page__meta">{t('plugin.learn.nothingToReview')}</p>
-      </div>
-    )
-  }
+  // ---- answering ----------------------------------------------------------
+  const current = queue[index]
+  const point = current?.pointId ? pointById.get(current.pointId) : undefined
+  const last = index === queue.length - 1
 
   return (
     <div className="plugin-page">
-      <h1>{t('plugin.learn.review')}</h1>
       <p className="plugin-page__meta">
         {t('plugin.learn.progress', { i: index + 1, n: queue.length })}
-        {current.topics.length > 0 && (
-          <> · {current.topics.map((id) => topicTitle.get(id) ?? id).join(' · ')}</>
+        {point && point.topics.length > 0 && (
+          <> · {point.topics.map((id) => topicTitle.get(id) ?? id).join(' · ')}</>
         )}
       </p>
 
       <div className="question">
-        <p className="question__prompt">{t('plugin.learn.questionPrompt', { name: current.name })}</p>
-
-        {result ? (
-          <>
-            <p className="question__answer">{result.answer || '—'}</p>
-            <div className={`grade${result.grade.score >= 4 ? ' is-good' : result.grade.score >= 2 ? ' is-mid' : ' is-bad'}`}>
-              <span className="grade__score">{result.grade.score} / 5</span>
-              <span className="grade__feedback">{result.grade.feedback}</span>
-            </div>
-            <div className="plugin-toolbar">
-              <button type="button" className="plugin-button plugin-button--primary" onClick={advance}>
-                {index + 1 === queue.length ? t('plugin.learn.seeReport') : t('plugin.learn.next')}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <textarea
-              className="plugin-textarea question__input"
-              rows={6}
-              autoFocus
-              placeholder={t('plugin.learn.answerPlaceholder')}
-              value={answer}
-              onChange={(event) => setAnswer(event.target.value)}
-            />
-            <div className="plugin-toolbar">
-              <button
-                type="button"
-                className="plugin-button plugin-button--primary"
-                disabled={answer.trim().length === 0}
-                onClick={submit}
-              >
-                {t('plugin.learn.submit')}
-              </button>
-              <button
-                type="button"
-                className="plugin-button"
-                onClick={() => {
-                  setAnswer('')
-                  const grade = gradeAnswer('', current.statement)
-                  setResult({
-                    point: current,
-                    answer: '',
-                    grade,
-                    next: applyAnswer(current, 0),
-                  })
-                }}
-              >
-                {t('plugin.learn.idk')}
-              </button>
-            </div>
-          </>
-        )}
+        <p className="question__prompt">{current.prompt}</p>
+        <textarea
+          className="plugin-textarea question__input"
+          rows={6}
+          autoFocus
+          key={current.id}
+          placeholder={t('plugin.learn.answerPlaceholder')}
+          value={answers[current.id] ?? ''}
+          onChange={(event) => setAnswers({ ...answers, [current.id]: event.target.value })}
+        />
+        <div className="plugin-toolbar">
+          <button
+            type="button"
+            className="plugin-button"
+            disabled={index === 0}
+            onClick={() => setIndex(index - 1)}
+          >
+            {t('plugin.learn.previous')}
+          </button>
+          {last ? (
+            <button type="button" className="plugin-button plugin-button--primary" onClick={submitPaper}>
+              {t('plugin.learn.submitPaper')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="plugin-button plugin-button--primary"
+              onClick={() => setIndex(index + 1)}
+            >
+              {t('plugin.learn.next')}
+            </button>
+          )}
+          <span className="plugin-count">
+            {t('plugin.learn.answered', {
+              n: Object.values(answers).filter((value) => value.trim()).length,
+              total: queue.length,
+            })}
+          </span>
+        </div>
       </div>
     </div>
   )

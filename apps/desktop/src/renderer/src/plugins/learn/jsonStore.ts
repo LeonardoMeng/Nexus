@@ -4,6 +4,7 @@ import {
   type DataPort,
   type LearnSettings,
   type Point,
+  type Question,
   type ReviewLog,
   type StoredTopic,
 } from './types.ts'
@@ -13,6 +14,7 @@ const POINTS_FILE = 'points.json'
 const REVIEWS_FILE = 'reviews.jsonl'
 const SETTINGS_FILE = 'settings.json'
 const TOPICS_FILE = 'topics.json'
+const QUESTIONS_FILE = 'questions.json'
 
 interface PointsFile {
   version: number
@@ -34,6 +36,7 @@ export class JsonPointStore implements PointStore {
 
   private points: Point[] | null = null
   private topics: StoredTopic[] | null = null
+  private questions: Question[] | null = null
   private reviews: ReviewLog[] | null = null
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -110,6 +113,52 @@ export class JsonPointStore implements PointStore {
     const raw = await this.port.read(TOPICS_FILE)
     this.topics = parseTopics(raw)
     return this.topics
+  }
+
+  private async loadQuestions(): Promise<Question[]> {
+    if (this.questions) return this.questions
+    const raw = await this.port.read(QUESTIONS_FILE)
+    this.questions = parseQuestions(raw)
+    return this.questions
+  }
+
+  allQuestions(): Promise<Question[]> {
+    return this.run(async () => [...(await this.loadQuestions())])
+  }
+
+  upsertQuestions(questions: Question[]): Promise<{ created: number; updated: number }> {
+    return this.run(async () => {
+      const list = await this.loadQuestions()
+      let created = 0
+      let updated = 0
+      for (const incoming of questions) {
+        const index = list.findIndex((question) => question.id === incoming.id)
+        if (index >= 0) {
+          list[index] = { ...incoming }
+          updated += 1
+        } else {
+          list.push({ ...incoming })
+          created += 1
+        }
+      }
+      this.questions = list
+      await this.port.write(
+        QUESTIONS_FILE,
+        JSON.stringify({ version: SCHEMA_VERSION, questions: list }, null, 2),
+      )
+      return { created, updated }
+    })
+  }
+
+  removeQuestion(id: string): Promise<void> {
+    return this.run(async () => {
+      const list = await this.loadQuestions()
+      this.questions = list.filter((question) => question.id !== id)
+      await this.port.write(
+        QUESTIONS_FILE,
+        JSON.stringify({ version: SCHEMA_VERSION, questions: this.questions }, null, 2),
+      )
+    })
   }
 
   allTopics(): Promise<StoredTopic[]> {
@@ -236,6 +285,18 @@ function parsePoints(raw: string | null): Point[] {
     if (Array.isArray(parsed)) return sanitise(parsed)
     if (parsed && Array.isArray(parsed.points)) return sanitise(parsed.points)
     return []
+  } catch {
+    return []
+  }
+}
+
+function parseQuestions(raw: string | null): Question[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as { questions?: Question[] } | Question[]
+    const list = Array.isArray(parsed) ? parsed : parsed.questions
+    if (!Array.isArray(list)) return []
+    return list.filter((question) => question && typeof question.id === 'string')
   } catch {
     return []
   }
