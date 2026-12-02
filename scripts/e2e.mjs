@@ -800,6 +800,17 @@ try {
   }
 
 
+  // Display maths typed in one go renders immediately and keeps its backslashes.
+  await page.locator('.nb-editor p').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('$$\\frac{a}{b}$$', { delay: 8 })
+  await page.waitForTimeout(700)
+  check('输入 $$…$$ 立即渲染', (await page.locator('.nb-math-block .katex').count()) >= 1)
+  await page.waitForTimeout(1400)
+  const mathFile = await readFile(path.join(workDir, '父页面/_index.md'), 'utf8').catch(() => '')
+  check('公式没有被重复转义', !mathFile.includes('\\\\frac'), mathFile.includes('\\frac') ? 'ok' : 'missing')
+
   console.log('\n[20] 三栏与分栏拖拽')
   check('右栏默认关闭', (await page.locator('.panelrail').count()) === 0)
   await page.keyboard.press('Meta+Shift+R')

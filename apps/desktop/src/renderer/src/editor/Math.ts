@@ -43,6 +43,15 @@ export const InlineMath = Node.create({
 
   addInputRules() {
     return [
+      // Display maths typed in one go: `$$…$$`. Added before the inline rule so
+      // the closing `$$` is not mistaken for an inline pair. Without this the
+      // LaTeX stayed literal text and was escaped to `\\frac` when saved.
+      new InputRule({
+        find: /(?<=^|\s)\$\$([^$\n]+)\$\$$/,
+        handler: ({ range, match, chain }) => {
+          chain().deleteRange(range).insertMathBlock(match[1].trim()).run()
+        },
+      }),
       // Conservative on purpose: no whitespace inside, so "$5 and $" stays
       // prose. Anything with spaces is inserted from the toolbar instead.
       new InputRule({
