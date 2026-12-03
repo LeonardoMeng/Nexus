@@ -69,6 +69,17 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
       }
     }
 
+    // Rich text can split the same formula across several nodes (a bold run,
+    // a link); look at the paragraph's whole text before going per-run.
+    if (node.isTextblock && node.textContent.trim().startsWith('$$')) {
+      const whole = BLOCK_ONLY.exec(node.textContent)
+      if (whole) {
+        changed = true
+        sawBlock = true
+        return schema.nodes.mathBlock.create({ latex: normalizeLatex(whole[1].trim()) })
+      }
+    }
+
     if (node.isTextblock) {
       const parts: PMNode[] = []
       let touched = false
