@@ -934,8 +934,12 @@ try {
 
   console.log('\n[22] 删除页面')
   const delRow = page.locator('.treerow', { hasText: 'E2E 重命名' }).first()
-  await delRow.hover()
-  await delRow.locator('.treerow__more').click({ force: true })
+  // Deleting lives in the row's context menu, not on a visible × button.
+  const hasMore = (await page.locator('.treerow__more').count()) === 0
+  await delRow.click({ button: 'right' })
+  await page.waitForTimeout(300)
+  check('右键菜单有删除项', (await page.locator('.treemenu .blockmenu__item--danger').count()) === 1)
+  await page.locator('.treemenu .blockmenu__item--danger').click()
   await page.waitForTimeout(700)
   const left = await readdir(workDir)
   check('文件已移除', !left.includes('E2E 重命名.md'), left.join(','))

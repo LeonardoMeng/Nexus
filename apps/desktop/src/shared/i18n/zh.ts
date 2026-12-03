@@ -24,12 +24,12 @@ export const zh = {
   'sidebar.more': '更多',
   'sidebar.calendarSoon': '日历视图即将支持',
 
+  'tree.rename': '重命名',
   'tree.newPage': '新建页面',
   'tree.newFolder': '新建文件夹',
   'tree.newSubpage': '新建子页面',
   'tree.deletePage': '删除页面',
   'tree.expand': '展开',
-  'tree.rename': '重命名',
   'tree.createFirst': '新建第一个页面',
 
   'chat.newChat': '新的对话',

@@ -145,3 +145,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Right-click menu in the page tree. */
+.treemenu {
+  position: fixed;
+  z-index: 41;
+  min-width: 150px;
+}
+
+.blockmenu__item--danger {
+  color: var(--nb-color-danger);
+}
+
+.treerow__action {
+  opacity: 0;
+}
+
+.treerow:hover .treerow__action {
+  opacity: 1;
+}

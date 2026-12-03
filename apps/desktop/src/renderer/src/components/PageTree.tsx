@@ -284,6 +284,7 @@ export function PageTree(): JSX.Element {
   const [draft, setDraft] = useState('')
   const renamePage = useApp((s) => s.renamePage)
   const trashPage = useApp((s) => s.trashPage)
+  const [menu, setMenu] = useState<{ x: number; y: number; node: PageNode } | null>(null)
 
   const rows = buildRows(pages, 0, {
     levels,
@@ -463,6 +464,11 @@ export function PageTree(): JSX.Element {
                 setDropTarget(null)
               }}
               onClick={() => void openPage(node.relPath)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setMenu({ x: event.clientX, y: event.clientY, node })
+              }}
               onDoubleClick={() => {
                 setRenaming(node.relPath)
                 setDraft(node.title)
@@ -526,26 +532,53 @@ export function PageTree(): JSX.Element {
               >
                 +
               </button>
-
-              <button
-                className="treerow__more"
-                type="button"
-                tabIndex={-1}
-                title={t('tree.deletePage')}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  // Ignore the second click of a double-click: that gesture is
-                  // "rename", and the button can end up under the pointer.
-                  if (event.detail > 1) return
-                  void trashPage(node.relPath)
-                }}
-              >
-                ×
-              </button>
             </div>
           </Fragment>
         )
       })}
+
+      {menu && (
+        <>
+          <div className="blockmenu__scrim" onMouseDown={() => setMenu(null)} />
+          <div
+            className="blockmenu treemenu"
+            style={{ left: menu.x, top: menu.y }}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <button
+              type="button"
+              className="blockmenu__item"
+              onClick={() => {
+                setRenaming(menu.node.relPath)
+                setDraft(menu.node.title)
+                setMenu(null)
+              }}
+            >
+              {t('tree.rename')}
+            </button>
+            <button
+              type="button"
+              className="blockmenu__item"
+              onClick={() => {
+                void createSubpage(menu.node.relPath)
+                setMenu(null)
+              }}
+            >
+              {t('tree.newSubpage')}
+            </button>
+            <button
+              type="button"
+              className="blockmenu__item blockmenu__item--danger"
+              onClick={() => {
+                void trashPage(menu.node.relPath)
+                setMenu(null)
+              }}
+            >
+              {t('tree.deletePage')}
+            </button>
+          </div>
+        </>
+      )}
 
       {rows.length === 0 && (
         <button className="tree__empty" type="button" onClick={() => void createPage(null)}>

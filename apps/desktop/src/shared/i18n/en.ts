@@ -28,12 +28,12 @@ export const en = {
   'sidebar.calendarSoon': 'Calendar view is coming soon.',
 
   // ---- page tree --------------------------------------------------------
+  'tree.rename': 'Rename',
   'tree.newPage': 'New page',
   'tree.newFolder': 'New folder',
   'tree.newSubpage': 'New subpage',
   'tree.deletePage': 'Delete page',
   'tree.expand': 'Expand',
-  'tree.rename': 'Rename',
   'tree.createFirst': 'Create your first page',
 
   // ---- chat section -----------------------------------------------------
