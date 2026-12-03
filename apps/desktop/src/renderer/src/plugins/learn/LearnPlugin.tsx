@@ -21,6 +21,9 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   const [topicDialog, setTopicDialog] = useState(false)
   const [questionDialog, setQuestionDialog] = useState(false)
   const [questionImport, setQuestionImport] = useState(false)
+  const [llm, setLlm] = useState<{ provider: string; model: string; hasKey: boolean; path: string } | null>(null)
+  const [llmDraft, setLlmDraft] = useState({ provider: 'deepseek', model: 'deepseek-chat', apiKey: '' })
+  const [llmSaved, setLlmSaved] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   if (screen === 'points') {
@@ -110,6 +113,13 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   }
 
   if (screen === 'settings') {
+    if (!llm) {
+      void window.api.llm.config().then((config) => {
+        setLlm(config)
+        setLlmDraft({ provider: config.provider, model: config.model, apiKey: '' })
+      })
+    }
+
     return (
       <div className="plugin-page">
         <h1>{t('plugin.learn.settings')}</h1>
@@ -128,6 +138,88 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
             <dd>{store.kind}</dd>
           </div>
         </dl>
+
+        <section className="plugin-import">
+          <h2 className="plugin-subtitle">{t('plugin.learn.llm')}</h2>
+          <p className="plugin-page__meta">
+            {llm?.hasKey ? t('plugin.learn.llmReady') : t('plugin.learn.llmMissing')}
+          </p>
+
+          <div className="formfield">
+            <span className="formfield__label">{t('plugin.learn.provider')}</span>
+            <select
+              className="plugin-select"
+              value={llmDraft.provider}
+              onChange={(event) => {
+                // Switching provider picks that provider's default model; the
+                // old name would 404 on the new endpoint.
+                const provider = event.target.value
+                const defaults: Record<string, string> = {
+                  deepseek: 'deepseek-chat',
+                  openai: 'gpt-4o-mini',
+                  anthropic: 'claude-3-5-haiku-latest',
+                  google: 'gemini-2.0-flash',
+                }
+                setLlmDraft({
+                  ...llmDraft,
+                  provider,
+                  model: defaults[provider] ?? llmDraft.model,
+                })
+              }}
+            >
+              {['deepseek', 'openai', 'anthropic', 'google'].map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="formfield">
+            <span className="formfield__label">{t('plugin.learn.model')}</span>
+            <input
+              className="plugin-input"
+              value={llmDraft.model}
+              onChange={(event) => setLlmDraft({ ...llmDraft, model: event.target.value })}
+            />
+          </div>
+
+          <div className="formfield">
+            <span className="formfield__label">{t('plugin.learn.apiKey')}</span>
+            <input
+              className="plugin-input"
+              type="password"
+              placeholder={llm?.hasKey ? t('plugin.learn.keySaved') : ''}
+              value={llmDraft.apiKey}
+              onChange={(event) => setLlmDraft({ ...llmDraft, apiKey: event.target.value })}
+            />
+          </div>
+
+          <div className="plugin-toolbar">
+            <button
+              type="button"
+              className="plugin-button plugin-button--primary"
+              onClick={() => {
+                void window.api
+                  .llm.save({
+                    provider: llmDraft.provider as 'deepseek',
+                    model: llmDraft.model,
+                    ...(llmDraft.apiKey ? { apiKey: llmDraft.apiKey } : {}),
+                  })
+                  .then((config) => {
+                    setLlm({ ...config, path: llm?.path ?? '' })
+                    setLlmDraft({ ...llmDraft, apiKey: '' })
+                    setLlmSaved(true)
+                  })
+              }}
+            >
+              {t('plugin.learn.save')}
+            </button>
+            {llmSaved && <span className="plugin-page__meta">{t('plugin.learn.saved')}</span>}
+          </div>
+
+          <p className="plugin-page__meta">{llm?.path}</p>
+        </section>
       </div>
     )
   }
@@ -192,6 +284,10 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         if (updatedPoints.length > 0) await store.upsert(updatedPoints)
         if (updatedQuestions.length > 0) await store.upsertQuestions(updatedQuestions)
         for (const entry of logs) await store.log(entry)
+        await reload()
+      }}
+      onAdopt={async (question) => {
+        await store.upsertQuestions([question])
         await reload()
       }}
     />

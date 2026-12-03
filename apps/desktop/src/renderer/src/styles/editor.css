@@ -164,3 +164,33 @@
 .treerow:hover .treerow__action {
   opacity: 1;
 }
+
+/* Learn: grading provenance and AI suggestions. */
+.graderbadge {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--nb-color-field);
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.graderbadge.is-ai {
+  background: var(--nb-color-active);
+  color: var(--nb-color-text);
+}
+
+.suggestion {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--nb-color-accent);
+  background: var(--nb-color-field);
+  border-radius: var(--nb-radius-sm);
+}
+
+.suggestion__text {
+  margin: 0 0 6px;
+  font-size: var(--nb-font-small);
+  line-height: 1.5;
+  color: var(--nb-color-text-muted);
+}

@@ -14,6 +14,10 @@ interface Marked {
   grade: Grade
   /** Every bound point, already scored. */
   next: Point[]
+  /** Who produced the score. */
+  grader: 'ai' | 'local'
+  /** A better reference answer proposed by the model, if any. */
+  suggestion: string | null
 }
 
 type Phase = 'start' | 'answering' | 'report'
@@ -29,6 +33,7 @@ export function ReviewPanel({
   scope,
   limit,
   onFinished,
+  onAdopt,
 }: {
   points: Point[]
   questions: Question[]
@@ -36,6 +41,8 @@ export function ReviewPanel({
   scope: string | null
   limit: number
   onFinished: (updatedPoints: Point[], updatedQuestions: Question[], logs: ReviewLog[]) => Promise<void>
+  /** Persist an adopted suggestion (the question with a new reference). */
+  onAdopt: (question: Question) => Promise<void>
 }): JSX.Element {
   const t = useT()
   const [phase, setPhase] = useState<Phase>('start')
@@ -45,6 +52,8 @@ export function ReviewPanel({
   const [marked, setMarked] = useState<Marked[]>([])
   const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
+  const [grading, setGrading] = useState(false)
+  const [adopted, setAdopted] = useState<Record<string, boolean>>({})
 
   const pointById = useMemo(() => new Map(points.map((point) => [point.id, point])), [points])
   const topicTitle = useMemo(
@@ -66,26 +75,66 @@ export function ReviewPanel({
     setPhase(picked.length > 0 ? 'answering' : 'report')
   }
 
-  const submitPaper = () => {
+  /**
+   * Grade the paper: the model when it is configured, the local keyword
+   * grader otherwise (or when a call fails). Three requests in flight at most.
+   */
+  const submitPaper = async (): Promise<void> => {
+    setGrading(true)
     const results: Marked[] = []
-    for (const question of queue) {
+
+    const gradeOne = async (question: Question): Promise<Marked | null> => {
       const bound = question.pointIds.flatMap((id) => {
         const found = pointById.get(id)
         return found ? [found] : []
       })
-      if (bound.length === 0) continue
+      if (bound.length === 0) return null
       const answer = answers[question.id] ?? ''
-      const grade = gradeAnswer(answer, question.reference)
-      // One answer, several points: each of them learns the same score.
-      results.push({
+
+      let grade = gradeAnswer(answer, question.reference)
+      let grader: 'ai' | 'local' = 'local'
+      let suggestion: string | null = null
+      try {
+        const result = await window.api.llm.grade({
+          prompt: question.prompt,
+          reference: question.reference,
+          answer,
+        })
+        if (result.score !== null) {
+          grade = {
+            score: result.score,
+            coverage: grade.coverage,
+            missing: [],
+            feedback: result.feedback || grade.feedback,
+          }
+          grader = 'ai'
+          // Only offer a suggestion that actually says something new.
+          if (result.revisedReference && result.revisedReference !== question.reference) {
+            suggestion = result.revisedReference
+          }
+        }
+      } catch {
+        // Keep the local grade; the report labels it.
+      }
+
+      return {
         question,
         point: bound[0],
         answer,
         grade,
         next: bound.map((point) => applyAnswer(point, grade.score)),
-      })
+        grader,
+        suggestion,
+      }
     }
+
+    for (let index = 0; index < queue.length; index += 3) {
+      const batch = await Promise.all(queue.slice(index, index + 3).map(gradeOne))
+      for (const item of batch) if (item) results.push(item)
+    }
+
     setMarked(results)
+    setGrading(false)
     setPhase('report')
   }
 
@@ -168,7 +217,43 @@ export function ReviewPanel({
               <p className="report__feedback">{item.grade.feedback}</p>
               <p className="report__reference">
                 {t('plugin.learn.reference')}: {item.question.reference}
+                <span className={`graderbadge${item.grader === 'ai' ? ' is-ai' : ''}`}>
+                  {item.grader === 'ai' ? 'AI' : t('plugin.learn.localGrade')}
+                </span>
               </p>
+              {item.suggestion && !adopted[item.question.id] && (
+                <div className="suggestion">
+                  <p className="suggestion__text">
+                    {t('plugin.learn.suggestion')}: {item.suggestion}
+                  </p>
+                  <div className="plugin-toolbar">
+                    <button
+                      type="button"
+                      className="plugin-button"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            t('plugin.learn.adoptConfirm', { prompt: item.question.prompt }),
+                          )
+                        ) {
+                          return
+                        }
+                        const now = new Date().toISOString()
+                        void onAdopt({
+                          ...item.question,
+                          reference: item.suggestion as string,
+                          referenceHistory: [
+                            ...(item.question.referenceHistory ?? []),
+                            { at: now, value: item.question.reference, source: 'ai' },
+                          ],
+                        }).then(() => setAdopted({ ...adopted, [item.question.id]: true }))
+                      }}
+                    >
+                      {t('plugin.learn.adopt')}
+                    </button>
+                  </div>
+                </div>
+              )}
               <label className="report__bookmark">
                 <input
                   type="checkbox"
@@ -239,8 +324,13 @@ export function ReviewPanel({
             {t('plugin.learn.previous')}
           </button>
           {last ? (
-            <button type="button" className="plugin-button plugin-button--primary" onClick={submitPaper}>
-              {t('plugin.learn.submitPaper')}
+            <button
+              type="button"
+              className="plugin-button plugin-button--primary"
+              disabled={grading}
+              onClick={() => void submitPaper()}
+            >
+              {grading ? t('plugin.learn.grading') : t('plugin.learn.submitPaper')}
             </button>
           ) : (
             <button

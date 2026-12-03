@@ -24,6 +24,7 @@ import {
 } from './workspace'
 import { loadState, saveState } from './state'
 import { gitCommit, gitInit, gitPull, gitPush, gitSetRemote, gitStatus } from './git'
+import { gradeWithModel, llmConfigPath, readLlmConfig, writeLlmConfig, type LlmProvider } from './llm'
 
 /** The page this workspace was last on, falling back to the legacy global key. */
 function rememberedPage(workspace: { root: string } | null): string | null {
@@ -116,6 +117,20 @@ export function registerIpc(): void {
   ipcMain.handle('plugin:write', async (_event, pluginId: string, file: string, contents: string) => {
     await writeFile(await pluginFile(pluginId, file), contents, 'utf8')
   })
+
+  ipcMain.handle('llm:config', async () => ({ ...(await readLlmConfig()), path: llmConfigPath() }))
+
+  ipcMain.handle(
+    'llm:save',
+    async (_event, patch: { provider?: LlmProvider; model?: string; apiKey?: string }) =>
+      writeLlmConfig(patch),
+  )
+
+  ipcMain.handle(
+    'llm:grade',
+    async (_event, request: { prompt: string; reference: string; answer: string }) =>
+      gradeWithModel(request),
+  )
 
   ipcMain.handle('git:status', async () => gitStatus())
 

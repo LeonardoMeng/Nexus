@@ -105,6 +105,30 @@ export interface DesktopApi {
     ): Promise<{ ok: boolean; message: string }>
     setRemote(url: string): Promise<{ ok: boolean; message: string }>
   }
+  llm: {
+    config(): Promise<{
+      provider: 'deepseek' | 'openai' | 'anthropic' | 'google'
+      model: string
+      hasKey: boolean
+      path: string
+    }>
+    save(patch: {
+      provider?: 'deepseek' | 'openai' | 'anthropic' | 'google'
+      model?: string
+      apiKey?: string
+    }): Promise<{ provider: string; model: string; hasKey: boolean }>
+    grade(request: {
+      prompt: string
+      reference: string
+      answer: string
+    }): Promise<{
+      score: number | null
+      feedback: string
+      revisedReference: string | null
+      grader: 'ai' | 'local'
+      error?: string
+    }>
+  }
   /** Per-plugin storage under `<workspace>/.nexus/plugins/<id>/`. */
   plugins: {
     list(pluginId: string): Promise<string[]>

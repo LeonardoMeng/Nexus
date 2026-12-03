@@ -52,6 +52,11 @@ const api: DesktopApi = {
     read: (relPath, id) => ipcRenderer.invoke('history:read', relPath, id),
     restore: (relPath, id) => ipcRenderer.invoke('history:restore', relPath, id),
   },
+  llm: {
+    config: () => ipcRenderer.invoke('llm:config'),
+    save: (patch) => ipcRenderer.invoke('llm:save', patch),
+    grade: (request) => ipcRenderer.invoke('llm:grade', request),
+  },
   git: {
     status: () => ipcRenderer.invoke('git:status'),
     commit: (message, paths) => ipcRenderer.invoke('git:commit', message, paths),

@@ -63,6 +63,8 @@ export interface Question {
   /** Times the answer scored below `wrongBelow`. */
   wrongCount: number
   bookmarked: boolean
+  /** Earlier reference answers, newest last (an adopted suggestion keeps its predecessor). */
+  referenceHistory?: { at: string; value: string; source: 'ai' | 'manual' }[]
 }
 
 /** A score below this counts as a miss for the mistake book. */
@@ -77,6 +79,8 @@ export interface ReviewLog {
   feedback?: string
   ms?: number
   questionId?: string
+  /** Who scored it: the model or the local keyword fallback. */
+  grader?: 'ai' | 'local'
 }
 
 export interface LearnSettings {

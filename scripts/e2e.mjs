@@ -1437,6 +1437,10 @@ try {
   check('交卷后不显示单题评分', (await page.locator('.grade__score').count()) === 0)
   check('结束后显示报表', (await page.locator('.report').count()) === 1)
   check('报表有评分', (await page.locator('.report__score').count()) >= 1)
+  check(
+    '评分标注来源（未配置模型时是本地）',
+    ((await page.locator('.graderbadge').first().textContent()) ?? '').length > 0,
+  )
   await page.locator('.report__bookmark input').first().check()
   await page.locator('.plugin-button', { hasText: 'Save results' }).click()
   await page.waitForTimeout(1200)
