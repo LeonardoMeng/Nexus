@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
 import { realpathSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { currentRoot } from './workspace'
 
@@ -159,6 +161,33 @@ export async function gitPush(): Promise<GitResult> {
   return runGit(['push'], 60000)
 }
 
+/**
+ * Junk that must never be committed.
+ *
+ * `.DS_Store` is recreated by Finder in every folder you visit, so without this
+ * a notes repo collects a binary file per directory. The trash folder holds
+ * deleted pages — it belongs to the app, not to the notes history.
+ */
+const GITIGNORE = ['.DS_Store', '**/.DS_Store', '.notion-lite/trash/', ''].join('\n')
+
+/** Create `.gitignore` (or append the missing lines) before the first commit. */
+async function ensureGitignore(): Promise<void> {
+  const path = join(currentRoot(), '.gitignore')
+  const existing = await readFile(path, 'utf8').catch(() => null)
+
+  if (existing === null) {
+    await writeFile(path, GITIGNORE, 'utf8')
+    return
+  }
+
+  const missing = GITIGNORE.trim()
+    .split('\n')
+    .filter((line) => line && !existing.split('\n').some((have) => have.trim() === line))
+  if (missing.length === 0) return
+  const next = `${existing.replace(/\s*$/, '')}\n${missing.join('\n')}\n`
+  await writeFile(path, next, 'utf8')
+}
+
 /** Point `origin` at a remote; safe to call when one already exists. */
 export async function gitSetRemote(url: string): Promise<GitResult> {
   if (!url.trim()) return { ok: false, message: 'A remote URL is required.' }
@@ -179,6 +208,8 @@ export async function gitInit(
 ): Promise<GitResult> {
   const init = await runGit(['init'])
   if (!init.ok) return init
+
+  await ensureGitignore()
 
   if (remoteUrl.trim()) {
     const remote = await gitSetRemote(remoteUrl)
