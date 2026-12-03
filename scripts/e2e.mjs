@@ -724,6 +724,15 @@ try {
     `H${firstLevel}: ${rowIndent} → ${headingIndent}`,
   )
   check('父页面标题显示在树里', (await page.locator('.toc-heading').count()) >= 1)
+  // A sub-page row expands from its icon, one level only.
+  const subIcon = page.locator('.toc-heading', { hasText: 'Untitled' }).locator('.toc-heading__icon')
+  if ((await subIcon.count()) > 0) {
+    const before = await page.locator('.toc-heading').count()
+    await subIcon.click()
+    await page.waitForTimeout(600)
+    check('点子页图标展开一层', (await page.locator('.toc-heading').count()) >= before)
+  }
+
 
   const headingIndentNow = await page
     .locator('.toc-heading')

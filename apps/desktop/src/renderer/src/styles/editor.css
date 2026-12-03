@@ -113,3 +113,31 @@
 .nb-code__lang:focus {
   opacity: 1;
 }
+
+/* Sub-page icon doubles as the expand toggle: dark when open, faded when not. */
+.toc-heading__icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  cursor: default;
+  opacity: 1;
+  color: var(--nb-color-text);
+}
+
+.toc-heading__icon[data-expandable='true'] {
+  cursor: pointer;
+}
+
+.toc-heading__icon[data-expandable='true'][data-expanded='false'] {
+  opacity: 0.38;
+}
+
+.toc-heading__icon[data-expandable='true']:hover {
+  opacity: 1;
+}
+
+.toc-heading__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

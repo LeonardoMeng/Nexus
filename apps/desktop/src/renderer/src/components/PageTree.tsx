@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { findPage, type DocStructure, type PageNode } from '@nl/core'
 import { useApp } from '../store'
@@ -32,6 +32,10 @@ interface HeadingRow {
   pageRel?: string
   pageTitle?: string
   pageIcon?: string
+  /** The linked page has headings or children, so its icon can expand it. */
+  expandable?: boolean
+  /** One level of the linked page's own outline, when expanded. */
+  children?: HeadingRow[]
 }
 
 type Row = PageRow | HeadingRow
@@ -114,8 +118,10 @@ function buildRows(
       const direct =
         findPage(ctx.pages, clean) ??
         findPage(ctx.pages, withoutExt) ??
+        findPage(ctx.pages, `${clean}.md`) ??
         findPage(ctx.pages, `${node.relPath}/${clean}`) ??
         findPage(ctx.pages, `${node.relPath}/${withoutExt}`) ??
+        findPage(ctx.pages, `${node.relPath}/${clean}.md`) ??
         undefined
       if (direct) return direct
 
@@ -137,6 +143,38 @@ function buildRows(
       return byName
     }
 
+    /**
+     * One level of a linked page's outline.
+     *
+     * Deliberately one level: expanding a sub-page shows what is inside it, but
+     * sub-pages listed there stay collapsed, so the tree cannot unroll itself.
+     */
+    const nestedHeadings = (page: PageNode): HeadingRow[] => {
+      const pageStructure = ctx.structures[page.relPath]
+      const pageHeadings = pageStructure?.headings ?? ctx.outlines[page.relPath] ?? []
+      return pageHeadings
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => ctx.levels.includes(item.level))
+        .map(({ item, index }) => {
+          const linked = item.href ? resolveHref(item.href) : undefined
+          return {
+            kind: 'heading' as const,
+            item,
+            depth: depth + 1,
+            ownerRel: page.relPath,
+            index,
+            // Nested links can still be opened, but they never expand further:
+            // one level is the whole point.
+            pageRel: linked?.relPath,
+            pageTitle: linked?.title,
+            expandable: false,
+          }
+        })
+    }
+
+    /** A linked page can always be expanded; its outline is loaded on demand. */
+    const canExpand = (page: PageNode | undefined): boolean => Boolean(page)
+
     const linkedRow = (item: OutlineItem, index: number): Row => {
       const page = item.href ? resolveHref(item.href) : undefined
       return {
@@ -147,6 +185,9 @@ function buildRows(
         index,
         pageRel: page?.relPath,
         pageTitle: page?.title,
+        expandable: canExpand(page),
+        children:
+          page && ctx.expanded[page.relPath] === true ? nestedHeadings(page) : undefined,
       }
     }
 
@@ -235,7 +276,6 @@ export function PageTree(): JSX.Element {
   const loadOutline = useApp((s) => s.loadOutline)
   const loadStructure = useApp((s) => s.loadStructure)
   const scrollToHeading = useApp((s) => s.scrollToHeading)
-  const lastJump = useRef<string | null>(null)
   const docVersion = useApp((s) => s.docVersion)
   const levels = useApp((s) => s.outlineLevels)
   const t = useT()
@@ -321,39 +361,59 @@ export function PageTree(): JSX.Element {
     await renamePage(node.relPath, next)
   }
 
-  const renderHeading = (row: HeadingRow) => {
+  const renderHeading = (row: HeadingRow): JSX.Element => {
     const isActive = row.ownerRel === activeRel
     const paddingLeft = 8 + row.depth * 14 + 7 + (row.item.level - 1) * 7
+    const expandedRow = row.pageRel ? expanded[row.pageRel] === true : false
 
     return (
-      <button
-        key={`h-${row.ownerRel}-${row.index}`}
-        type="button"
-        className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
-        data-level={row.item.level}
-        style={{ paddingLeft }}
-        title={row.item.text}
-        onClick={() => {
-          // First click brings the reader to the heading (opening the page that
-          // owns it if needed); a second click on the same row follows the
-          // sub-page link instead of scrolling again.
-          const same = lastJump.current === `${row.ownerRel}#${row.index}`
-          lastJump.current = `${row.ownerRel}#${row.index}`
-          if (row.pageRel && same) {
-            void openPage(row.pageRel)
-            return
-          }
-          if (isActive) scrollToHeading(row.index)
-          else void openPage(row.ownerRel)
-        }}
-      >
-        {row.pageRel ? (
-          <PageLevelIcon level={row.item.level} />
-        ) : (
-          <LevelIcon level={row.item.level} />
-        )}
-        <span className="toc-heading__text">{row.pageTitle ?? row.item.text}</span>
-      </button>
+      <Fragment key={`h-${row.ownerRel}-${row.index}`}>
+        <div
+          className={`toc-heading toc-heading--h${Math.min(row.item.level, 4)}`}
+          data-level={row.item.level}
+          style={{ paddingLeft }}
+          title={row.item.text}
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            if (isActive) scrollToHeading(row.index)
+            else void openPage(row.ownerRel)
+          }}
+          onDoubleClick={() => {
+            if (row.pageRel) void openPage(row.pageRel)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              if (isActive) scrollToHeading(row.index)
+              else void openPage(row.ownerRel)
+            }
+          }}
+        >
+          {row.pageRel ? (
+            <span
+              className="toc-heading__icon"
+              data-expanded={expandedRow}
+              data-expandable={row.expandable ?? false}
+              aria-hidden={!row.expandable}
+              onClick={(event) => {
+                if (!row.expandable || !row.pageRel) return
+                // The icon toggles the sub-page's own outline; the row itself
+                // keeps its scroll behaviour.
+                event.stopPropagation()
+                void loadStructure(row.pageRel)
+                toggleExpanded(row.pageRel)
+              }}
+            >
+              <PageLevelIcon level={row.item.level} />
+            </span>
+          ) : (
+            <LevelIcon level={row.item.level} />
+          )}
+          <span className="toc-heading__text">{row.pageTitle ?? row.item.text}</span>
+        </div>
+        {(row.children ?? []).map((child) => renderHeading(child))}
+      </Fragment>
     )
   }
 
