@@ -23,23 +23,6 @@ function remark(point: Point): boolean {
   return point.bookmarked === true
 }
 
-/**
- * Questions for every point, creating the default one where missing.
- *
- * Lazy rather than a migration step: points imported or created tomorrow get a
- * question the same way, and a point that already has a hand-written question
- * is left alone.
- */
-export function ensureQuestions(points: Point[], questions: Question[]): Question[] {
-  const covered = new Set(questions.flatMap((question) => question.pointIds))
-  const created: Question[] = []
-  for (const point of points) {
-    if (covered.has(point.id)) continue
-    created.push(questionForPoint(point))
-  }
-  return created
-}
-
 export interface QueueOptions {
   scope: string | null
   limit: number

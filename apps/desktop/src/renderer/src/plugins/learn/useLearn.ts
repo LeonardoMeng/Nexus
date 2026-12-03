@@ -3,7 +3,6 @@ import type { PluginHostApi } from '../types'
 import { createPointStore, type PointStore } from './store.ts'
 import { JsonPointStore } from './jsonStore.ts'
 import type { Topic } from './topics.ts'
-import { ensureQuestions } from './questions.ts'
 import type { LearnSettings, Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
 /** Adapts the host data port to the store's `DataPort` contract. */
@@ -53,12 +52,9 @@ export function useLearn(api: PluginHostApi): LearnState {
     setPoints(nextPoints)
     setSettings(nextSettings)
 
-    // Every point gets its default question the first time it is seen.
+    // Questions come from the bank only; nothing is generated any more.
     setLogs(await store.allLogs())
-    const existing = await store.allQuestions()
-    const missing = ensureQuestions(nextPoints, existing)
-    if (missing.length > 0) await store.upsertQuestions(missing)
-    setQuestions(missing.length > 0 ? [...existing, ...missing] : existing)
+    setQuestions(await store.allQuestions())
     const nextStored = await store.allTopics()
     setStoredTopics(nextStored)
     setTopics(fromStored(nextStored))

@@ -17,6 +17,7 @@ export function QuestionsPanel({
   onDelete,
   onPractice,
   onNew,
+  onImport,
 }: {
   mode: 'bank' | 'mistakes'
   questions: Question[]
@@ -25,6 +26,7 @@ export function QuestionsPanel({
   onDelete: (question: Question) => void
   onPractice: () => void
   onNew: () => void
+  onImport: () => void
 }): JSX.Element {
   const t = useT()
   const [search, setSearch] = useState('')
@@ -69,9 +71,14 @@ export function QuestionsPanel({
         <span className="plugin-count">{t('plugin.learn.questionCount', { n: rows.length })}</span>
         <span className="modal__spacer" />
         {mode === 'bank' && (
-          <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
-            <PlusIcon size={13} /> {t('plugin.learn.newQuestion')}
-          </button>
+          <>
+            <button type="button" className="plugin-button" onClick={onImport}>
+              {t('plugin.learn.importButton')}
+            </button>
+            <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
+              <PlusIcon size={13} /> {t('plugin.learn.newQuestion')}
+            </button>
+          </>
         )}
         <button type="button" className="plugin-button" onClick={onPractice}>
           {t('plugin.learn.startReview')}

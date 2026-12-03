@@ -55,6 +55,7 @@ export function ReviewPanel({
     () => pickQuestionQueue(questions, points, { scope, limit: 999 }).length,
     [questions, points, scope],
   )
+  const bankEmpty = questions.length === 0
 
   const begin = () => {
     const picked = pickQuestionQueue(questions, points, { scope, limit })
@@ -117,6 +118,7 @@ export function ReviewPanel({
       <div className="plugin-page">
         <h1>{t('plugin.learn.practice')}</h1>
         <p className="plugin-page__lead">{t('plugin.learn.practiceLead')}</p>
+        {bankEmpty && <p className="plugin-page__meta">{t('plugin.learn.bankEmptyHint')}</p>}
         <div className="startcard">
           <div className="startcard__stat">
             <span className="startcard__value">{due}</span>

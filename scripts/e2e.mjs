@@ -1408,6 +1408,18 @@ try {
     (await page.locator('.pluginmenu__group').allTextContents()).includes('Review'),
   )
 
+  // Questions are no longer generated: put one in the bank first.
+  await page.locator('.pluginmenu__item', { hasText: 'Question bank' }).first().click()
+  await page.waitForTimeout(600)
+  await page.locator('.ptable__bar .plugin-button--primary').click()
+  await page.waitForTimeout(400)
+  await page.locator('.modal__form input').first().fill('Explain self attention')
+  await page.locator('.modal__form textarea').first().fill('用 QKV 计算相关性')
+  const bindChips = page.locator('.modal .chip')
+  if ((await bindChips.count()) > 0) await bindChips.nth(0).click()
+  await page.locator('.modal__foot .plugin-button--primary').click()
+  await page.waitForTimeout(1200)
+
   await page.locator('.pluginmenu__item', { hasText: 'Practice' }).click()
   await page.waitForTimeout(600)
   check('练习有开始卡片', (await page.locator('.startcard').count()) === 1)

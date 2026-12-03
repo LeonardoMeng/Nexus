@@ -1,6 +1,7 @@
 import { gradeAnswer, terms } from '../apps/desktop/src/renderer/src/plugins/learn/grade.ts'
 import { pickQueue, applyAnswer } from '../apps/desktop/src/renderer/src/plugins/learn/session.ts'
-import { ensureQuestions, pickQuestionQueue, inMistakeBook } from '../apps/desktop/src/renderer/src/plugins/learn/questions.ts'
+import { pickQuestionQueue, inMistakeBook } from '../apps/desktop/src/renderer/src/plugins/learn/questions.ts'
+import { parseQuestionImport } from '../apps/desktop/src/renderer/src/plugins/learn/questionImport.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -63,26 +64,52 @@ chk('排定下次时间', typeof after.dueAt === 'string' && Date.parse(after.du
 chk('原对象未被修改', before.mastery === 0 && before.reviews === 0)
 
 // ---- questions -----------------------------------------------------------
-const qPoints = [
-  point('p1', { mastery: 0, bookmarked: true }),
-  point('p2', { mastery: 1, reviews: 3, lastReviewedAt: new Date(now).toISOString() }),
+const question = (id, pointIds, extra = {}) => ({
+  id,
+  pointIds,
+  type: 'explain',
+  prompt: `Q ${id}`,
+  reference: 'ref',
+  origin: 'manual',
+  createdAt: '',
+  attempts: 0,
+  lastScore: null,
+  wrongCount: 0,
+  bookmarked: false,
+  ...extra,
+})
+
+const qPoints = [point('p1', { mastery: 0 }), point('p2', { mastery: 1, reviews: 3, lastReviewedAt: new Date(now).toISOString() })]
+const qs = [question('q1', ['p1']), question('q2', ['p2'])]
+const queueQ = pickQuestionQueue(qs, qPoints, { scope: null, limit: 5, now })
+chk('新题排在前面', queueQ[0].id === 'q1', queueQ.map((q) => q.id).join(','))
+chk('范围过滤', pickQuestionQueue(qs, qPoints, { scope: 'python', limit: 5, now }).length === 0)
+chk('上限截断', pickQuestionQueue(qs, qPoints, { scope: null, limit: 1, now }).length === 1)
+
+chk('答错进错题本', inMistakeBook({ ...qs[1], wrongCount: 1 }) === true)
+chk('手动标记进错题本', inMistakeBook({ ...qs[1], bookmarked: true }) === true)
+chk('没答错也没标记不进', inMistakeBook(qs[1]) === false)
+
+// ---- bulk import ---------------------------------------------------------
+const bankPoints = [
+  point('p1', { mastery: 0, name: 'Mean Squared Error', aliases: ['MSE'] }),
+  point('p2', { mastery: 0, name: 'Gradient Descent', aliases: [] }),
 ]
-const created = ensureQuestions(qPoints, [])
-chk('每个知识点生成一道题', created.length === 2, String(created.length))
-chk('题目关联知识点', created[0].pointIds.join(',') === 'p1')
-chk('迁移书签标记', created[0].bookmarked === true)
-
-const twice = ensureQuestions(qPoints, created)
-chk('已有的不重复生成', twice.length === 0)
-
-const queueQ = pickQuestionQueue(created, qPoints, { scope: null, limit: 5, now })
-chk('新题排在前面', queueQ[0].pointIds[0] === 'p1', queueQ.map((q) => q.pointIds.join('+')).join(','))
-chk('范围过滤', pickQuestionQueue(created, qPoints, { scope: 'python', limit: 5, now }).length === 0)
-chk('上限截断', pickQuestionQueue(created, qPoints, { scope: null, limit: 1, now }).length === 1)
-
-chk('答错进错题本', inMistakeBook({ ...created[1], wrongCount: 1 }) === true)
-chk('手动标记进错题本', inMistakeBook({ ...created[1], bookmarked: true }) === true)
-chk('没答错也没标记不进', inMistakeBook(created[1]) === false)
+const payload = JSON.stringify({
+  version: 1,
+  questions: [
+    { prompt: 'What does MSE punish?', reference: 'big errors', points: ['MSE'] },
+    { prompt: 'What does MSE punish?', reference: 'dupe', points: [] },
+    { prompt: 'How does GD step?', reference: 'downhill', points: ['Unknown'] },
+  ],
+})
+const imported = parseQuestionImport(payload, bankPoints, [])
+chk('导入去重', imported.questions.length === 2, String(imported.questions.length))
+chk('按别名匹配知识点', imported.questions[0].pointIds.join(',') === 'p1')
+chk('未知知识点被报告', imported.unknownPoints.join(',') === 'Unknown')
+chk('重复计数', imported.duplicates === 1)
+chk('坏 JSON 有错误信息', parseQuestionImport('{oops', bankPoints, []).error !== null)
+chk('已存在的题不再导入', parseQuestionImport(payload, bankPoints, [imported.questions[0]]).duplicates === 2)
 
 // ---- due filtering -------------------------------------------------------
 const dueNow = new Date(now).toISOString()
@@ -92,19 +119,20 @@ const duePoints = [
   point('n2', { mastery: 0.2, reviews: 1, dueAt: dueNow }),
   point('n3', { mastery: 0, reviews: 0, dueAt: null }),
 ]
-const dueQs = ensureQuestions(duePoints, [])
+const dueQs = [
+  question('dq1', ['n1']),
+  question('dq2', ['n2']),
+  question('dq3', ['n3']),
+]
 const dueQueue = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now })
-chk('未到期的题不入队', !dueQueue.some((q) => q.pointIds.includes('n1')), dueQueue.map((q) => q.pointIds.join('+')).join(','))
+chk('未到期的题不入队', !dueQueue.some((q) => q.pointIds.includes('n1')), dueQueue.map((q) => q.id).join(','))
 chk('到期的题入队', dueQueue.some((q) => q.pointIds.includes('n2')))
 chk('新题视为到期', dueQueue.some((q) => q.pointIds.includes('n3')))
 const ahead = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now, onlyDue: false })
 chk('可提前练习全部', ahead.length === 3, String(ahead.length))
 
 // ---- a question bound to several points --------------------------------
-const multi = {
-  ...ensureQuestions([point('m1'), point('m2')], [])[0],
-  pointIds: ['m1', 'm2'],
-}
+const multi = question('mq', ['m1', 'm2'])
 const multiPoints = [point('m1', { mastery: 0.9, reviews: 2, dueAt: new Date(now + 3 * 86400000).toISOString() }), point('m2', { mastery: 0 })]
 const multiQueue = pickQuestionQueue([multi], multiPoints, { scope: null, limit: 5, now })
 chk('关联多点的题只要有到期就入队', multiQueue.length === 1)

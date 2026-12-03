@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { slugifyPath } from './topics.ts'
+import { parseQuestionImport } from './questionImport.ts'
 import type { Point, Question, StoredTopic } from './types.ts'
 
 function Shell({
@@ -392,6 +393,76 @@ export function QuestionDialog({
         </div>,
         'points',
       )}
+    </Shell>
+  )
+}
+
+/** Paste a batch of questions; points are matched by name. */
+export function QuestionImportDialog({
+  points,
+  existing,
+  onClose,
+  onImport,
+}: {
+  points: Point[]
+  existing: Question[]
+  onClose: () => void
+  onImport: (questions: Question[]) => Promise<void> | void
+}): JSX.Element {
+  const t = useT()
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const parsed = draft.trim() ? parseQuestionImport(draft, points, existing) : null
+
+  return (
+    <Shell
+      title={t('plugin.learn.importQuestions')}
+      onClose={onClose}
+      footer={
+        <>
+          {parsed?.error ? (
+            <span className="plugin-error">{parsed.error}</span>
+          ) : parsed ? (
+            <span className="modal__summary">
+              {t('plugin.learn.importSummary', {
+                n: parsed.questions.length,
+                dup: parsed.duplicates,
+                unknown: parsed.unknownPoints.length,
+              })}
+            </span>
+          ) : (
+            <span className="modal__summary">{t('plugin.learn.importQuestionsHint')}</span>
+          )}
+          <span className="modal__spacer" />
+          <button type="button" className="plugin-button" onClick={onClose}>
+            {t('plugin.learn.cancel')}
+          </button>
+          <button
+            type="button"
+            className="plugin-button plugin-button--primary"
+            disabled={!parsed || parsed.questions.length === 0 || busy}
+            onClick={() => {
+              if (!parsed) return
+              setBusy(true)
+              void Promise.resolve(onImport(parsed.questions)).then(() => {
+                setBusy(false)
+                onClose()
+              })
+            }}
+          >
+            {t('plugin.learn.applyShort')}
+          </button>
+        </>
+      }
+    >
+      <textarea
+        className="plugin-textarea"
+        rows={12}
+        autoFocus
+        placeholder={'{\n  "version": 1,\n  "questions": [\n    { "prompt": "…", "reference": "…", "points": ["Mean Squared Error"] }\n  ]\n}'}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
     </Shell>
   )
 }
