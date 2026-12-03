@@ -425,6 +425,15 @@ export async function createChildPage(
     dirAbs = join(dirname(parentAbs), folderName)
     await fs.mkdir(dirAbs, { recursive: true })
     await fs.rename(parentAbs, join(dirAbs, FOLDER_INDEX))
+    // Everything that pointed at `X.md` must now point at the folder `X`,
+    // otherwise the heading that links to this page stops resolving and the
+    // page shows up a second time as a standalone row.
+    await rewriteLinks(
+      toRel(join(dirname(parentAbs), `${folderName}.md`)),
+      toRel(dirAbs),
+      '',
+      '',
+    )
   }
 
   const name = uniqueName(dirAbs, slugify(title || 'Untitled'))

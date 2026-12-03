@@ -108,13 +108,20 @@ function buildRows(
      */
     const resolveHref = (href: string): PageNode | undefined => {
       const clean = decodeURIComponent(href).replace(/^\.\//, '')
+      // `X.md` may have become the folder `X` when the page got children;
+      // resolve it to the folder page instead of treating the link as broken.
+      const withoutExt = clean.replace(/\.md$/i, '')
       const direct =
-        findPage(ctx.pages, clean) ?? findPage(ctx.pages, `${node.relPath}/${clean}`) ?? undefined
+        findPage(ctx.pages, clean) ??
+        findPage(ctx.pages, withoutExt) ??
+        findPage(ctx.pages, `${node.relPath}/${clean}`) ??
+        findPage(ctx.pages, `${node.relPath}/${withoutExt}`) ??
+        undefined
       if (direct) return direct
 
       // Stale links (a rename that did not rewrite every target) still name the
       // right file; match on the file name so the page is not listed twice.
-      const base = clean.slice(clean.lastIndexOf('/') + 1)
+      const base = withoutExt.slice(withoutExt.lastIndexOf('/') + 1)
       let byName: PageNode | undefined
       const walk = (nodes: PageNode[]): void => {
         for (const entry of nodes) {

@@ -486,6 +486,11 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   createChildPage: async (parentRelPath, title) => {
+    // The parent may be about to become a folder (`X.md` → `X/_index.md`).
+    // A queued save would write `X.md` again right after the move, leaving a
+    // duplicate page behind — exactly what `/page` triggers, since the command
+    // is typed seconds after other edits.
+    await flushSave()
     const { node, parentRelPath: nextParent } = await window.api.pages.createChild(
       parentRelPath,
       title,
