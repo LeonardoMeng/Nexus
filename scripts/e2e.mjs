@@ -985,7 +985,7 @@ try {
   const styledMarkdown = await readFile(path.join(workDir, '样式测试.md'), 'utf8')
   check(
     'markdown 里存成可移植的 span',
-    styledMarkdown.includes('<span style="color: #E03E3E; background-color: #FBF3DB">'),
+    styledMarkdown.includes('<span style="color: #E03E3E; background-color: #FAEE69">'),
     styledMarkdown.slice(0, 80),
   )
 

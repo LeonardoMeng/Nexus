@@ -22,7 +22,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     id: 'mark',
     labelKey: 'style.mark',
     color: '#E03E3E',
-    background: '#FBF3DB',
+    background: '#FAEE69',
     bold: true,
     accelerator: 'CmdOrCtrl+Shift+1',
   },
