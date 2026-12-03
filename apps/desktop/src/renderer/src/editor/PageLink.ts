@@ -119,6 +119,13 @@ export const PageLink = Node.create({
         const input = document.createElement('input')
         input.className = 'nb-pagelink-input'
         input.value = current.title
+        // Size to the text: a fixed-width input clipped the caret and drew the
+        // selection box outside the heading.
+        const fit = (): void => {
+          input.style.width = `${Math.max(4, input.value.length + 1)}ch`
+        }
+        fit()
+        input.addEventListener('input', fit)
         dom.textContent = ''
         dom.appendChild(input)
         input.focus()

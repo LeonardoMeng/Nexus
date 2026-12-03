@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { appendPageLinkAtEnd } from './editor/current'
 import { flattenPages, type DocStructure } from '@nl/core'
 import type { Keymap } from '../../shared/commands'
 import { DEFAULT_LOCALE, isLocale, type Locale } from '../../shared/i18n'
@@ -246,6 +247,8 @@ interface AppState {
   createSubpage: (parentRelPath: string) => Promise<void>
   createChildPage: (parentRelPath: string, title: string) => Promise<PageNode | null>
   createFolder: (parentRelPath: string | null, title: string) => Promise<void>
+  /** Sidebar "+": a sub-page of the open page, linked at the end of it. */
+  createChildAtEnd: () => Promise<void>
   renamePage: (relPath: string, title: string) => Promise<string>
   trashPage: (relPath: string) => Promise<void>
   movePage: (relPath: string, parentRelPath: string | null, index: number) => Promise<void>
@@ -523,6 +526,17 @@ export const useApp = create<AppState>((set, get) => ({
     get().invalidateDerived()
     await get().refresh()
     set({ expanded: { ...get().expanded, [node.relPath]: true } })
+  },
+
+  createChildAtEnd: async () => {
+    const active = get().activeRel
+    if (!active) {
+      await get().createPage(null)
+      return
+    }
+    const node = await get().createChildPage(active, 'Untitled')
+    if (!node) return
+    appendPageLinkAtEnd({ relPath: node.relPath, title: node.title })
   },
 
   createSubpage: async (parentRelPath) => {

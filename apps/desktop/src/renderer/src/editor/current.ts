@@ -89,3 +89,23 @@ export function insertAnnotationAtCursor(editor: Editor | null): boolean {
     .run()
   return true
 }
+
+/**
+ * Put a page link at the end of the open document.
+ *
+ * Used by the sidebar "+": it creates the page and then links it in one step,
+ * so the page exists both in the tree and in the Markdown.
+ */
+export function appendPageLinkAtEnd(page: { relPath: string; title: string }): void {
+  const editor = getCurrentEditor()
+  if (!editor) return
+  editor
+    .chain()
+    .focus('end')
+    .insertContent({
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'pageLink', attrs: { relPath: page.relPath, title: page.title } }],
+    })
+    .run()
+}

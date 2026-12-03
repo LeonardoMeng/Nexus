@@ -18,13 +18,13 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
   const pluginScreen = useApp((state) => state.pluginScreen)
   const openPlugin = useApp((state) => state.openPlugin)
   const setPluginScreen = useApp((state) => state.setPluginScreen)
-  const createPage = useApp((state) => state.createPage)
+  const createChildAtEnd = useApp((state) => state.createChildAtEnd)
   const createFolder = useApp((state) => state.createFolder)
 
   /** The two "+" buttons above the tree create at the workspace root. */
   const createFolderRoot = async (kind: 'page' | 'folder'): Promise<void> => {
     if (kind === 'folder') await createFolder(null, 'New folder')
-    else await createPage(null)
+    else await createChildAtEnd()
   }
   const t = useT()
 

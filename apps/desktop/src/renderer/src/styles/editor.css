@@ -20,13 +20,17 @@
 
 .nb-pagelink-input {
   font: inherit;
+  line-height: inherit;
   color: inherit;
+  caret-color: var(--nb-color-text);
   background: var(--nb-color-bg);
-  border: 1px solid var(--nb-color-border-strong);
-  border-radius: 3px;
-  padding: 0 4px;
+  border: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--nb-color-accent);
+  padding: 0 2px;
+  height: 1.5em;
+  vertical-align: baseline;
   outline: none;
-  min-width: 120px;
 }
 
 /* Rich content inside an annotation: images stay inside the column. */

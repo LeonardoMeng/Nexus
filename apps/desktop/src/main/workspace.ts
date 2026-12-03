@@ -154,9 +154,16 @@ async function rewriteLinks(
     const text = await fs.readFile(abs, 'utf8').catch(() => '')
     if (!text || !text.includes(oldRel)) continue
 
+    // The new destination needs the same form the serialiser would write:
+    // a path with spaces or brackets must be wrapped in `<>`, otherwise the
+    // rewritten line is not a link any more and the editor shows raw Markdown.
+    const needsAngle = /[\s()<>]/.test(newRel)
+    const destination = (wrapped: boolean): string =>
+      wrapped || needsAngle ? `<${newRel}>` : newRel
+
     let next = text
     for (const target of targets(oldRel)) {
-      const replacement = target.startsWith('<') ? `<${newRel}>` : newRel
+      const replacement = destination(target.startsWith('<'))
       next = next.split(`](${target})`).join(`](${replacement})`)
     }
 
@@ -164,8 +171,6 @@ async function rewriteLinks(
     // custom link text.
     if (oldTitle !== newTitle) {
       for (const target of targets(newRel)) {
-        const replacement = target.startsWith('<') ? `<${newRel}>` : newRel
-        void replacement
         next = next
           .split(`[${oldTitle}](${target})`)
           .join(`[${newTitle}](${target})`)
