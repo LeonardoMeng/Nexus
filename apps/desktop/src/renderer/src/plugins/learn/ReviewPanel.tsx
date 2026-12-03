@@ -8,10 +8,12 @@ import type { Point, Question, ReviewLog, StoredTopic } from './types.ts'
 
 interface Marked {
   question: Question
+  /** The first bound point, used for display. */
   point: Point
   answer: string
   grade: Grade
-  next: Point
+  /** Every bound point, already scored. */
+  next: Point[]
 }
 
 type Phase = 'start' | 'answering' | 'report'
@@ -66,11 +68,21 @@ export function ReviewPanel({
   const submitPaper = () => {
     const results: Marked[] = []
     for (const question of queue) {
-      const point = question.pointId ? pointById.get(question.pointId) : undefined
-      if (!point) continue
+      const bound = question.pointIds.flatMap((id) => {
+        const found = pointById.get(id)
+        return found ? [found] : []
+      })
+      if (bound.length === 0) continue
       const answer = answers[question.id] ?? ''
       const grade = gradeAnswer(answer, question.reference)
-      results.push({ question, point, answer, grade, next: applyAnswer(point, grade.score) })
+      // One answer, several points: each of them learns the same score.
+      results.push({
+        question,
+        point: bound[0],
+        answer,
+        grade,
+        next: bound.map((point) => applyAnswer(point, grade.score)),
+      })
     }
     setMarked(results)
     setPhase('report')
@@ -78,7 +90,7 @@ export function ReviewPanel({
 
   const save = async () => {
     setSaving(true)
-    const updatedPoints = marked.map((item) => ({ ...item.next }))
+    const updatedPoints = marked.flatMap((item) => item.next.map((point) => ({ ...point })))
     const updatedQuestions = marked.map((item) => ({
       ...item.question,
       attempts: item.question.attempts + 1,
@@ -91,7 +103,7 @@ export function ReviewPanel({
       questionId: item.question.id,
       at: new Date().toISOString(),
       score: item.grade.score,
-      masteryAfter: item.next.mastery,
+      masteryAfter: item.next[0]?.mastery ?? 0,
       feedback: item.grade.feedback,
     }))
     await onFinished(updatedPoints, updatedQuestions, logs)
@@ -188,7 +200,11 @@ export function ReviewPanel({
 
   // ---- answering ----------------------------------------------------------
   const current = queue[index]
-  const point = current?.pointId ? pointById.get(current.pointId) : undefined
+  const currentPoints = (current?.pointIds ?? []).flatMap((id) => {
+    const found = pointById.get(id)
+    return found ? [found] : []
+  })
+  const point = currentPoints[0]
   const last = index === queue.length - 1
 
   return (

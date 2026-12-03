@@ -69,14 +69,14 @@ const qPoints = [
 ]
 const created = ensureQuestions(qPoints, [])
 chk('每个知识点生成一道题', created.length === 2, String(created.length))
-chk('题目关联知识点', created[0].pointId === 'p1')
+chk('题目关联知识点', created[0].pointIds.join(',') === 'p1')
 chk('迁移书签标记', created[0].bookmarked === true)
 
 const twice = ensureQuestions(qPoints, created)
 chk('已有的不重复生成', twice.length === 0)
 
 const queueQ = pickQuestionQueue(created, qPoints, { scope: null, limit: 5, now })
-chk('新题排在前面', queueQ[0].pointId === 'p1', queueQ.map((q) => q.pointId).join(','))
+chk('新题排在前面', queueQ[0].pointIds[0] === 'p1', queueQ.map((q) => q.pointIds.join('+')).join(','))
 chk('范围过滤', pickQuestionQueue(created, qPoints, { scope: 'python', limit: 5, now }).length === 0)
 chk('上限截断', pickQuestionQueue(created, qPoints, { scope: null, limit: 1, now }).length === 1)
 
@@ -94,11 +94,23 @@ const duePoints = [
 ]
 const dueQs = ensureQuestions(duePoints, [])
 const dueQueue = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now })
-chk('未到期的题不入队', !dueQueue.some((q) => q.pointId === 'n1'), dueQueue.map((q) => q.pointId).join(','))
-chk('到期的题入队', dueQueue.some((q) => q.pointId === 'n2'))
-chk('新题视为到期', dueQueue.some((q) => q.pointId === 'n3'))
+chk('未到期的题不入队', !dueQueue.some((q) => q.pointIds.includes('n1')), dueQueue.map((q) => q.pointIds.join('+')).join(','))
+chk('到期的题入队', dueQueue.some((q) => q.pointIds.includes('n2')))
+chk('新题视为到期', dueQueue.some((q) => q.pointIds.includes('n3')))
 const ahead = pickQuestionQueue(dueQs, duePoints, { scope: null, limit: 10, now, onlyDue: false })
 chk('可提前练习全部', ahead.length === 3, String(ahead.length))
+
+// ---- a question bound to several points --------------------------------
+const multi = {
+  ...ensureQuestions([point('m1'), point('m2')], [])[0],
+  pointIds: ['m1', 'm2'],
+}
+const multiPoints = [point('m1', { mastery: 0.9, reviews: 2, dueAt: new Date(now + 3 * 86400000).toISOString() }), point('m2', { mastery: 0 })]
+const multiQueue = pickQuestionQueue([multi], multiPoints, { scope: null, limit: 5, now })
+chk('关联多点的题只要有到期就入队', multiQueue.length === 1)
+const idleQueue = pickQuestionQueue([multi], multiPoints, { scope: null, limit: 5, now, onlyDue: true })
+chk('两点都未到期则不入队', idleQueue.length === 1)
+chk('关联点全部保留', multi.pointIds.length === 2)
 
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')

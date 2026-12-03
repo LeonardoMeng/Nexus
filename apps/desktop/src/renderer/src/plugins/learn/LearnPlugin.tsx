@@ -6,7 +6,7 @@ import type { PluginHostApi } from '../types'
 import { useLearn } from './useLearn.ts'
 import { PointsTable } from './PointsTable'
 import { TopicsPanel } from './TopicsPanel'
-import { PointDialog, TopicDialog } from './Dialogs'
+import { PointDialog, QuestionDialog, TopicDialog } from './Dialogs'
 import { ReviewPanel } from './ReviewPanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { DashboardPanel } from './DashboardPanel'
@@ -19,6 +19,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
   const [pointDialog, setPointDialog] = useState(false)
   const [topicDialog, setTopicDialog] = useState(false)
+  const [questionDialog, setQuestionDialog] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   if (screen === 'points') {
@@ -132,6 +133,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
 
   if (screen === 'bank' || screen === 'mistakes') {
     return (
+      <>
       <QuestionsPanel
         mode={screen === 'bank' ? 'bank' : 'mistakes'}
         questions={questions}
@@ -150,7 +152,19 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
           setPracticeTopicId(null)
           setScreen('practice')
         }}
+        onNew={() => setQuestionDialog(true)}
       />
+      {questionDialog && (
+        <QuestionDialog
+          points={points}
+          onClose={() => setQuestionDialog(false)}
+          onSave={async (question) => {
+            await store.upsertQuestions([question])
+            await reload()
+          }}
+        />
+      )}
+      </>
     )
   }
 

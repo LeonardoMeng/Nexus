@@ -131,6 +131,8 @@ export const en = {
   'plugin.learn.cancel': 'Cancel',
   'plugin.learn.save': 'Save',
   'plugin.learn.newPoint': 'New knowledge point',
+  'plugin.learn.newQuestion': 'New question',
+  'plugin.learn.searchPoints': 'Filter points…',
   'plugin.learn.newTopic': 'New topic',
   'plugin.learn.fieldAliases': 'Aliases',
   'plugin.learn.fieldAliasesHint': 'Comma separated',

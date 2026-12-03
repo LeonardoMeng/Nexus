@@ -113,6 +113,8 @@ export const zh = {
   'plugin.learn.cancel': '取消',
   'plugin.learn.save': '保存',
   'plugin.learn.newPoint': '新建知识点',
+  'plugin.learn.newQuestion': '新建试题',
+  'plugin.learn.searchPoints': '筛选知识点…',
   'plugin.learn.newTopic': '新建主题',
   'plugin.learn.fieldAliases': '别名',
   'plugin.learn.fieldAliasesHint': '用逗号分隔',

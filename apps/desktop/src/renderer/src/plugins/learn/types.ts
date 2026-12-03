@@ -50,7 +50,8 @@ export interface StoredTopic {
  */
 export interface Question {
   id: string
-  pointId: string | null
+  /** Every point this question tests; answering it moves all of their mastery. */
+  pointIds: string[]
   type: 'explain' | 'cloze'
   prompt: string
   /** What a good answer must contain. */

@@ -1442,6 +1442,22 @@ try {
     JSON.stringify(learnQuestions.questions.map((q) => q.attempts)),
   )
 
+  // A manual question can be bound to several knowledge points.
+  await page.locator('.pluginmenu__item', { hasText: 'Question bank' }).first().click()
+  await page.waitForTimeout(700)
+  await page.locator('.ptable__bar .plugin-button--primary').click()
+  await page.waitForTimeout(400)
+  check('新建试题弹窗打开', (await page.locator('.modal__form').count()) === 1)
+  await page.locator('.modal__form input').first().fill('Which loss punishes big errors?')
+  await page.locator('.modal__form textarea').first().fill('Mean squared error')
+  const pointChips = page.locator('.modal .chip')
+  if ((await pointChips.count()) > 0) {
+    await pointChips.nth(0).click()
+  }
+  await page.locator('.modal__foot .plugin-button--primary').click()
+  await page.waitForTimeout(1200)
+  check('试题写入题库', (await page.locator('.ptable__table tbody tr').count()) >= 1)
+
   // Bank and mistake book are the same table with different filters.
   await page.locator('.pluginmenu__item', { hasText: 'Question bank' }).first().click()
   await page.waitForTimeout(700)

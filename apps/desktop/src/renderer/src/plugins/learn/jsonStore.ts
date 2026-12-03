@@ -297,10 +297,21 @@ function parsePoints(raw: string | null): Point[] {
 function parseQuestions(raw: string | null): Question[] {
   if (!raw) return []
   try {
-    const parsed = JSON.parse(raw) as { questions?: Question[] } | Question[]
+    const parsed = JSON.parse(raw) as { questions?: unknown[] } | unknown[]
     const list = Array.isArray(parsed) ? parsed : parsed.questions
     if (!Array.isArray(list)) return []
-    return list.filter((question) => question && typeof question.id === 'string')
+    return list.flatMap((entry) => {
+      if (!entry || typeof entry !== 'object') return []
+      const record = entry as Question & { pointId?: string | null }
+      if (typeof record.id !== 'string') return []
+      // Older records bound a question to a single point.
+      const pointIds = Array.isArray(record.pointIds)
+        ? record.pointIds
+        : record.pointId
+          ? [record.pointId]
+          : []
+      return [{ ...record, pointIds }]
+    })
   } catch {
     return []
   }

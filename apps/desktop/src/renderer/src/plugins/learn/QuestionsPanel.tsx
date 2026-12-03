@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
+import { PlusIcon } from '../../components/Icons'
 import { inMistakeBook } from './questions.ts'
 import type { Point, Question } from './types.ts'
 
@@ -15,6 +16,7 @@ export function QuestionsPanel({
   onBookmark,
   onDelete,
   onPractice,
+  onNew,
 }: {
   mode: 'bank' | 'mistakes'
   questions: Question[]
@@ -22,6 +24,7 @@ export function QuestionsPanel({
   onBookmark: (question: Question, bookmarked: boolean) => void
   onDelete: (question: Question) => void
   onPractice: () => void
+  onNew: () => void
 }): JSX.Element {
   const t = useT()
   const [search, setSearch] = useState('')
@@ -36,11 +39,14 @@ export function QuestionsPanel({
       .filter((question) => (mode === 'mistakes' ? inMistakeBook(question) : true))
       .filter((question) => {
         if (!query) return true
-        const point = question.pointId ? pointById.get(question.pointId) : undefined
+        const names = question.pointIds
+          .map((id) => pointById.get(id)?.name ?? '')
+          .join(' ')
+          .toLowerCase()
         return (
           question.prompt.toLowerCase().includes(query) ||
           question.reference.toLowerCase().includes(query) ||
-          (point?.name.toLowerCase().includes(query) ?? false)
+          names.includes(query)
         )
       })
       .sort((a, b) => b.wrongCount - a.wrongCount || a.prompt.localeCompare(b.prompt))
@@ -62,6 +68,11 @@ export function QuestionsPanel({
         />
         <span className="plugin-count">{t('plugin.learn.questionCount', { n: rows.length })}</span>
         <span className="modal__spacer" />
+        {mode === 'bank' && (
+          <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
+            <PlusIcon size={13} /> {t('plugin.learn.newQuestion')}
+          </button>
+        )}
         <button type="button" className="plugin-button" onClick={onPractice}>
           {t('plugin.learn.startReview')}
         </button>
@@ -87,11 +98,16 @@ export function QuestionsPanel({
             </thead>
             <tbody>
               {rows.map((question) => {
-                const point = question.pointId ? pointById.get(question.pointId) : undefined
+                const bound = question.pointIds.flatMap((id) => {
+                  const found = pointById.get(id)
+                  return found ? [found] : []
+                })
                 return (
                   <tr key={question.id}>
                     <td className="ptable__name">{question.prompt}</td>
-                    <td className="ptable__muted">{point?.name ?? '—'}</td>
+                    <td className="ptable__muted">
+                      {bound.length === 0 ? '—' : bound.map((point) => point.name).join(', ')}
+                    </td>
                     <td className="ptable__muted">{question.attempts}</td>
                     <td className="ptable__muted">
                       {question.lastScore === null ? '—' : `${question.lastScore} / 5`}

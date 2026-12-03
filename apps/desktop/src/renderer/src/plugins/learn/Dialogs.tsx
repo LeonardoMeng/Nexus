@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { slugifyPath } from './topics.ts'
-import type { Point, StoredTopic } from './types.ts'
+import type { Point, Question, StoredTopic } from './types.ts'
 
 function Shell({
   title,
@@ -278,6 +278,120 @@ export function TopicDialog({
         <span className="formfield__label">{t('plugin.learn.previewPath')}</span>
         <span className="formfield__path">{path.filter(Boolean).join(' / ') || '—'}</span>
       </div>
+    </Shell>
+  )
+}
+
+/** Create a question, optionally bound to several knowledge points. */
+export function QuestionDialog({
+  points,
+  onClose,
+  onSave,
+}: {
+  points: Point[]
+  onClose: () => void
+  onSave: (question: Question) => Promise<void> | void
+}): JSX.Element {
+  const t = useT()
+  const [prompt, setPrompt] = useState('')
+  const [reference, setReference] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
+  const [search, setSearch] = useState('')
+
+  const visible = points.filter((point) =>
+    search.trim() === '' ? true : point.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const valid = prompt.trim().length > 0 && reference.trim().length > 0
+
+  return (
+    <Shell
+      title={t('plugin.learn.newQuestion')}
+      onClose={onClose}
+      footer={
+        <>
+          <span className="modal__spacer" />
+          <button type="button" className="plugin-button" onClick={onClose}>
+            {t('plugin.learn.cancel')}
+          </button>
+          <button
+            type="button"
+            className="plugin-button plugin-button--primary"
+            disabled={!valid}
+            onClick={() => {
+              void Promise.resolve(
+                onSave({
+                  id: crypto.randomUUID(),
+                  pointIds: selected,
+                  type: 'explain',
+                  prompt: prompt.trim(),
+                  reference: reference.trim(),
+                  origin: 'manual',
+                  createdAt: new Date().toISOString(),
+                  attempts: 0,
+                  lastScore: null,
+                  wrongCount: 0,
+                  bookmarked: false,
+                }),
+              ).then(onClose)
+            }}
+          >
+            {t('plugin.learn.save')}
+          </button>
+        </>
+      }
+    >
+      {field(
+        t('plugin.learn.colPrompt'),
+        <input
+          className="plugin-input"
+          autoFocus
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+        />,
+        'prompt',
+      )}
+      {field(
+        t('plugin.learn.reference'),
+        <textarea
+          className="plugin-textarea"
+          rows={3}
+          value={reference}
+          onChange={(event) => setReference(event.target.value)}
+        />,
+        'reference',
+      )}
+      {field(
+        t('plugin.learn.colPoint'),
+        <div className="formfield__chips">
+          <input
+            className="plugin-input"
+            placeholder={t('plugin.learn.searchPoints')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className="formfield__chips">
+            {visible.length === 0 && <span className="ptable__muted">—</span>}
+            {visible.map((point) => {
+              const on = selected.includes(point.id)
+              return (
+                <button
+                  key={point.id}
+                  type="button"
+                  className={`chip${on ? ' is-on' : ''}`}
+                  onClick={() =>
+                    setSelected(
+                      on ? selected.filter((id) => id !== point.id) : [...selected, point.id],
+                    )
+                  }
+                >
+                  {point.name}
+                </button>
+              )
+            })}
+          </div>
+        </div>,
+        'points',
+      )}
     </Shell>
   )
 }

@@ -5,7 +5,7 @@ import type { Point, Question } from './types.ts'
 export function questionForPoint(point: Point): Question {
   return {
     id: `q-${point.id}`,
-    pointId: point.id,
+    pointIds: [point.id],
     type: 'explain',
     prompt: `Explain "${point.name}"`,
     reference: point.statement,
@@ -31,7 +31,7 @@ function remark(point: Point): boolean {
  * is left alone.
  */
 export function ensureQuestions(points: Point[], questions: Question[]): Question[] {
-  const covered = new Set(questions.map((question) => question.pointId).filter(Boolean))
+  const covered = new Set(questions.flatMap((question) => question.pointIds))
   const created: Question[] = []
   for (const point of points) {
     if (covered.has(point.id)) continue
@@ -59,11 +59,17 @@ export function pickQuestionQueue(
 ): Question[] {
   const byId = new Map(points.map((point) => [point.id, point]))
   const candidates = questions.flatMap((question) => {
-    const point = question.pointId ? byId.get(question.pointId) : undefined
-    if (!point) return []
-    if (scope && !point.topics.some((id) => id === scope || id.startsWith(`${scope}/`))) return []
-    if (onlyDue && !isDue(point, now)) return []
-    return [{ question, point }]
+    const bound = question.pointIds.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))
+    if (bound.length === 0) return []
+    const inScope = scope
+      ? bound.filter((point) => point.topics.some((id) => id === scope || id.startsWith(`${scope}/`)))
+      : bound
+    if (inScope.length === 0) return []
+    const due = onlyDue ? inScope.filter((point) => isDue(point, now)) : inScope
+    if (due.length === 0) return []
+    // A question that covers several points waits for the most urgent one.
+    const top = due.reduce((best, point) => (priority(point, now) > priority(best, now) ? point : best))
+    return [{ question, point: top }]
   })
 
   return candidates
