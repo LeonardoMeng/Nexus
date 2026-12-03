@@ -498,6 +498,19 @@ export async function createChildPage(
   const orders = await siblingOrders(dirAbs)
   const order = orderBetween(orders.at(-1), undefined)
   await atomicWrite(abs, serializeDocument({ title, created: now, updated: now, order }, ''))
+
+  // A page that already outlines its sub-pages (headings that link to them)
+  // should list the new one too, otherwise it shows up detached at the bottom
+  // of the section instead of among its siblings.
+  const indexAbs = join(dirAbs, FOLDER_INDEX)
+  const indexText = await fs.readFile(indexAbs, 'utf8').catch(() => '')
+  if (/^(#{1,6})\s/m.test(indexText)) {
+    const childRel = toRel(abs)
+    const link = `## 📄 [${title}](<${childRel}>)`
+    await atomicWrite(indexAbs, `${indexText.replace(/\s*$/, '')}\n\n${link}\n`)
+    invalidateCache()
+  }
+
   invalidateCache()
 
   return {

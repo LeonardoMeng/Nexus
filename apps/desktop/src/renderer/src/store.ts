@@ -542,6 +542,9 @@ export const useApp = create<AppState>((set, get) => ({
   createSubpage: async (parentRelPath) => {
     const node = await get().createChildPage(parentRelPath, 'Untitled')
     if (!node) return
+    // The parent file may have gained a heading for the new page; reload it so
+    // an open editor does not save the old content back over it.
+    if (get().activeRel === parentRelPath.trim()) await get().openPage(parentRelPath.trim())
     await get().openPage(node.relPath)
     set({ focusTitle: true })
   },
