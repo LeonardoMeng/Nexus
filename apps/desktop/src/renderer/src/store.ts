@@ -552,8 +552,20 @@ export const useApp = create<AppState>((set, get) => ({
     const { relPath: nextRel } = await window.api.pages.rename(relPath, title)
     get().invalidateDerived()
     if (nextRel !== relPath) {
-      set({ tabs: get().tabs.map((tab) => (tab === relPath ? nextRel : tab)) })
-      persistTabs(get().tabs, get().activeRel === relPath ? nextRel : get().activeRel)
+      // Renaming a folder moves everything inside it, so remap the whole
+      // subtree, not just the exact path.
+      const remap = (path: string): string =>
+        path === relPath ? nextRel : path.startsWith(`${relPath}/`)
+          ? `${nextRel}/${path.slice(relPath.length + 1)}`
+          : path
+      const currentActive = get().activeRel
+      const nextActive = currentActive ? remap(currentActive) : currentActive
+      set({
+        tabs: get().tabs.map(remap),
+        activeRel: nextActive,
+        doc: get().doc ? { ...get().doc!, relPath: remap(get().doc!.relPath) } : get().doc,
+      })
+      persistTabs(get().tabs, nextActive)
     }
     await get().refresh()
     const active = get().activeRel

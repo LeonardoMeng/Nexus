@@ -125,6 +125,57 @@ async function listMarkdownFiles(dir: string, out: string[] = []): Promise<strin
  * A subpage is nested in the sidebar by the link that points at it, so a stale
  * href silently drops the hierarchy — that is the whole reason this exists.
  */
+/** Destination syntax for a rewritten link: spaced paths need `<>`. */
+function destinationFor(rel: string, wrapped: boolean): string {
+  return wrapped || /[\s()<>]/.test(rel) ? `<${rel}>` : rel
+}
+
+/**
+ * Rewrite links when a folder is renamed: both the folder's own page link and
+ * every link that points inside it.
+ */
+async function rewritePrefix(
+  oldRel: string,
+  newRel: string,
+  oldTitle: string,
+  newTitle: string,
+): Promise<void> {
+  const base = root
+  if (!base || oldRel === newRel) return
+
+  const forms = (rel: string): string[] => {
+    const encoded = encodeURI(rel)
+    const list = [rel, `<${rel}>`]
+    if (encoded !== rel) list.push(encoded, `<${encoded}>`)
+    return list
+  }
+
+  for (const abs of await listMarkdownFiles(base)) {
+    const text = await fs.readFile(abs, 'utf8').catch(() => '')
+    if (!text || !text.includes(oldRel)) continue
+
+    let next = text
+    for (const form of forms(oldRel)) {
+      const wrapped = form.startsWith('<')
+      const replacement = destinationFor(newRel, wrapped)
+      next = next.split(`](${form}/`).join(`](${replacement}/`)
+      next = next.split(`](${form})`).join(`](${replacement})`)
+    }
+
+    // The folder's own link carried its old name as text.
+    if (oldTitle && oldTitle !== newTitle) {
+      for (const form of forms(newRel)) {
+        next = next
+          .split(`[${oldTitle}](${form})`)
+          .join(`[${newTitle}](${form})`)
+          .split(`[📄 ${oldTitle}](${form})`)
+          .join(`[📄 ${newTitle}](${form})`)
+      }
+    }
+    if (next !== text) await atomicWrite(abs, next)
+  }
+}
+
 async function rewriteLinks(
   oldRel: string,
   newRel: string,
@@ -459,9 +510,17 @@ export async function renamePage(
   relPath: string,
   title: string,
 ): Promise<{ relPath: string }> {
-  const abs = resolveInside(relPath)
+  // A folder page may be addressed by its index file; renaming must move the
+  // directory, never the `_index.md` inside it.
+  const normalised = relPath.replace(/(^|\/)_index\.md$/, '')
+  const abs = resolveInside(normalised)
   const stat = await fs.stat(abs)
   const now = new Date().toISOString()
+  const previousTitle = parseDocument(
+    stat.isDirectory()
+      ? await fs.readFile(join(abs, FOLDER_INDEX), 'utf8').catch(() => '')
+      : await fs.readFile(abs, 'utf8'),
+  ).frontmatter.title
 
   if (stat.isDirectory()) {
     const indexAbs = join(abs, FOLDER_INDEX)
@@ -471,6 +530,23 @@ export async function renamePage(
       indexAbs,
       serializeDocument({ ...frontmatter, title, updated: now }, body),
     )
+
+    // A folder's name is its path, so renaming means moving the directory —
+    // otherwise the sidebar says "Mathematics" and disk still says "New folder".
+    const wanted = slugify(title)
+    const current = basename(abs)
+    if (wanted && wanted !== current) {
+      const parentAbs = dirname(abs)
+      const nextName = uniqueName(parentAbs, wanted, '')
+      const nextAbs = join(parentAbs, nextName)
+      const oldRel = toRel(abs)
+      await fs.rename(abs, nextAbs)
+      const newRel = toRel(nextAbs)
+      await rewritePrefix(oldRel, newRel, previousTitle ?? '', title)
+      invalidateCache()
+      return { relPath: newRel }
+    }
+
     invalidateCache()
     return { relPath }
   }
@@ -487,7 +563,7 @@ export async function renamePage(
 
   // Title first, file name second: at no point does the file exist with the
   // old title under the new name (a watcher scan in between would show that).
-  const previousTitle =
+  const oldTitle =
     typeof frontmatter.title === 'string' ? frontmatter.title : basename(abs, '.md')
 
   await atomicWrite(abs, serializeDocument({ ...frontmatter, title, updated: now }, body))
@@ -495,7 +571,7 @@ export async function renamePage(
   const nextAbs = join(dirname(abs), name)
   await fs.rename(abs, nextAbs)
 
-  await rewriteLinks(relPath, toRel(nextAbs), previousTitle, title).catch((error) =>
+  await rewriteLinks(normalised, toRel(nextAbs), oldTitle, title).catch((error) =>
     console.error('[links]', error),
   )
 

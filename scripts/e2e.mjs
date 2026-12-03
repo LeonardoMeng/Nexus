@@ -1498,7 +1498,21 @@ try {
       els.map((el) => el.getAttribute('title')),
     )).join(',') === 'New folder,New page',
   )
-  const folderEntries = await readdir(path.join(workDir, 'New folder')).catch(() => [])
+  const folderEntries = await readdir(path.join(workDir, 'New folder')).catch(() => [])  // Renaming a folder moves the directory and rewrites the links into it.
+  const folderRow = page.locator('.treerow', { hasText: 'New folder' }).first()
+  await folderRow.dblclick()
+  await page.waitForTimeout(300)
+  await page.locator('.treerow__input').fill('Renamed folder')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1600)
+  const renamedDir = await readdir(path.join(workDir, 'Renamed folder')).catch(() => [])
+  check('重命名文件夹会移动目录', renamedDir.includes('_index.md'), renamedDir.join(','))
+  check(
+    '旧目录名不再存在',
+    !(await readdir(workDir)).includes('New folder'),
+    (await readdir(workDir)).join(','),
+  )
+
   check('文件夹里有 _index.md', folderEntries.includes('_index.md'), folderEntries.join(','))
 
   await page.locator('.quicknav__item').last().click()

@@ -141,7 +141,32 @@ export const PageLink = Node.create({
           else paint(current)
         }
 
+        // While editing, the node view owns its events. ProseMirror never sees
+        // them: a mousedown reselected the atom (destroying the input) and a
+        // paste replaced the atom with plain text.
+        for (const type of [
+          'mousedown',
+          'pointerdown',
+          'mouseup',
+          'click',
+          'paste',
+          'copy',
+          'cut',
+          'input',
+          'beforeinput',
+        ] as const) {
+          input.addEventListener(type, (event) => event.stopPropagation())
+        }
+
         input.addEventListener('keydown', (event) => {
+          // Select-all belongs to the field while it is open; the editor's
+          // shortcut would otherwise select the whole document.
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+            event.preventDefault()
+            event.stopPropagation()
+            input.select()
+            return
+          }
           if (event.key === 'Enter') {
             event.preventDefault()
             finish(true)
@@ -183,7 +208,14 @@ export const PageLink = Node.create({
         startEditing()
       })
 
-      return { dom, stopEvent: (event) => event.type === 'keydown' && editing }
+      // While the input is open it owns every event: letting ProseMirror see a
+      // click reselected the atom and destroyed the node view, and a paste
+      // replaced the atom with plain text.
+      return {
+        dom,
+        stopEvent: (event) =>
+          editing && event.target instanceof Element && dom.contains(event.target),
+      }
     }
   },
 })
