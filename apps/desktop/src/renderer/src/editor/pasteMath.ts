@@ -44,38 +44,74 @@ function inlineParts(text: string, schema: Schema): PMNode[] | null {
   return parts
 }
 
+/**
+ * Convert formulas anywhere in the pasted slice.
+ *
+ * Rich-text pastes arrive as paragraphs with formatted runs, and lists wrap
+ * their paragraphs one level down — an earlier version only looked at plain
+ * single-text-node paragraphs, so those formulas stayed literal text and the
+ * serialiser escaped their backslashes on the way to disk.
+ */
 export function convertPastedMath(slice: Slice, schema: Schema): Slice {
   if (!schema.nodes.mathBlock || !schema.nodes.inlineMath) return slice
 
-  const nodes: PMNode[] = []
   let changed = false
   let sawBlock = false
 
-  slice.content.forEach((node) => {
+  const convert = (node: PMNode): PMNode => {
+    // A paragraph that is only `$$…$$` becomes a block formula.
     if (node.type.name === 'paragraph' && node.childCount === 1 && node.firstChild?.isText) {
-      const text = node.firstChild.text ?? ''
-
-      const block = BLOCK_ONLY.exec(text)
+      const block = BLOCK_ONLY.exec(node.firstChild.text ?? '')
       if (block) {
-        nodes.push(schema.nodes.mathBlock.create({ latex: normalizeLatex(block[1].trim()) }))
         changed = true
         sawBlock = true
-        return
-      }
-
-      const parts = inlineParts(text, schema)
-      if (parts) {
-        nodes.push(node.type.create(node.attrs, parts, node.marks))
-        changed = true
-        return
+        return schema.nodes.mathBlock.create({ latex: normalizeLatex(block[1].trim()) })
       }
     }
-    nodes.push(node)
-  })
+
+    if (node.isTextblock) {
+      const parts: PMNode[] = []
+      let touched = false
+      node.forEach((child) => {
+        if (child.isText) {
+          const converted = inlineParts(child.text ?? '', schema)
+          if (converted) {
+            // Keep the run's formatting on the text pieces.
+            for (const part of converted) {
+              parts.push(part.isText && child.marks.length ? schema.text(part.text ?? '', child.marks) : part)
+            }
+            touched = true
+            return
+          }
+        }
+        parts.push(child)
+      })
+      if (!touched) return node
+      changed = true
+      return node.type.create(node.attrs, parts, node.marks)
+    }
+
+    if (node.isBlock && node.childCount > 0) {
+      const children: PMNode[] = []
+      let touched = false
+      node.forEach((child) => {
+        const next = convert(child)
+        if (next !== child) touched = true
+        children.push(next)
+      })
+      if (!touched) return node
+      changed = true
+      return node.type.create(node.attrs, children, node.marks)
+    }
+
+    return node
+  }
+
+  const nodes: PMNode[] = []
+  slice.content.forEach((node) => nodes.push(convert(node)))
 
   if (!changed) return slice
-  // Replacing a paragraph with a block node invalidates the original open
-  // depths; ProseMirror would silently drop such a slice.
+  // Swapping a paragraph for a block node invalidates the open depths.
   return new SliceCtor(
     Fragment.fromArray(nodes),
     sawBlock ? 0 : slice.openStart,
