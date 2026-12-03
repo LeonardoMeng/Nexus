@@ -117,16 +117,8 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
         {!plugin && navSection === 'home' && (
           <>
             <div className="sidebar__section" title={workspaceName}>
-              <span>{t('sidebar.private')}</span>
+              <span className="sidebar__section-name">{workspaceName || t('sidebar.private')}</span>
               <span className="sidebar__section-actions">
-                <button
-                  type="button"
-                  className="iconbtn iconbtn--sm"
-                  title={t('tree.newPage')}
-                  onClick={() => void createFolderRoot('page')}
-                >
-                  <PlusIcon size={14} />
-                </button>
                 <button
                   type="button"
                   className="iconbtn iconbtn--sm"
@@ -134,6 +126,14 @@ export function Sidebar({ width }: { width: number }): JSX.Element {
                   onClick={() => void createFolderRoot('folder')}
                 >
                   <FolderIcon size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="iconbtn iconbtn--sm"
+                  title={t('tree.newPage')}
+                  onClick={() => void createFolderRoot('page')}
+                >
+                  <PlusIcon size={14} />
                 </button>
               </span>
             </div>

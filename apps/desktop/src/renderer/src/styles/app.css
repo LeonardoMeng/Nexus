@@ -3546,11 +3546,20 @@ body.is-resizing {
   gap: 8px;
 }
 
+.sidebar__section-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 .sidebar__section-actions {
   display: flex;
   align-items: center;
   gap: 1px;
-  opacity: 0;
+  flex: 0 0 auto;
+  opacity: 0.55;
+  transition: opacity 120ms ease;
 }
 
 .sidebar__section:hover .sidebar__section-actions {

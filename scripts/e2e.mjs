@@ -1482,11 +1482,21 @@ try {
   const rowsBeforeFolder = await page.locator('.treerow').count()
   await page.locator('.sidebar__section').hover()
   await page.waitForTimeout(200)
-  await page.locator('.sidebar__section-actions button').nth(1).click()
+  await page.locator('.sidebar__section-actions button[title="New folder"]').click()
   await page.waitForTimeout(900)
   check(
     '新建文件夹出现在树里',
     (await page.locator('.treerow').count()) === rowsBeforeFolder + 1,
+  )
+  check(
+    '侧栏标题显示工作区名',
+    ((await page.locator('.sidebar__section-name').textContent()) ?? '').length > 0,
+  )
+  check(
+    '新建按钮常驻且顺序为 文件夹/页面',
+    (await page.locator('.sidebar__section-actions button').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('title')),
+    )).join(',') === 'New folder,New page',
   )
   const folderEntries = await readdir(path.join(workDir, 'New folder')).catch(() => [])
   check('文件夹里有 _index.md', folderEntries.includes('_index.md'), folderEntries.join(','))
