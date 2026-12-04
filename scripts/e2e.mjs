@@ -820,6 +820,24 @@ try {
   check('代码块有高亮', (await page.locator('.nb-editor .hljs-keyword').count()) >= 1)
   check('语言选择器显示 python', (await page.locator('.nb-code__lang').last().inputValue()) === 'python')
 
+  // Clipboard HTML without a block wrapper still yields a display formula.
+  await page.locator('.nb-editor p').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => {
+    const dt = new DataTransfer()
+    dt.setData('text/html', "<meta charset='utf-8'>$$x = y\\big[z\\big]$$")
+    dt.setData('text/plain', '$$x = y\\big[z\\big]$$')
+    document.querySelector('.nb-editor').dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }),
+    )
+  })
+  await page.waitForTimeout(900)
+  check(
+    '无块包裹的剪贴板公式成为公式块',
+    (await page.locator('.nb-math-block').count()) >= 1,
+  )
+
   // Display maths typed in one go renders immediately and keeps its backslashes.
   await page.locator('.nb-editor p').last().click()
   await page.keyboard.press('End')

@@ -15,7 +15,6 @@ import { Fragment, Slice as SliceCtor } from '@tiptap/pm/model'
  * front — unlike the live input rule, which has to look at the cursor.
  */
 
-const BLOCK_ONLY = /^\s*\$\$([\s\S]+?)\$\$\s*$/
 
 /**
  * Content copied out of JSON or a chat transcript often arrives double
@@ -58,29 +57,54 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
   let changed = false
   let sawBlock = false
 
-  const convert = (node: PMNode): PMNode => {
-    // A paragraph that is only `$$…$$` becomes a block formula.
-    if (node.type.name === 'paragraph' && node.childCount === 1 && node.firstChild?.isText) {
-      const block = BLOCK_ONLY.exec(node.firstChild.text ?? '')
-      if (block) {
-        changed = true
-        sawBlock = true
-        return schema.nodes.mathBlock.create({ latex: normalizeLatex(block[1].trim()) })
-      }
+  /**
+   * Clipboard HTML often has no block wrapper at all (`<meta>` + text), so the
+   * slice arrives as inline content. A display formula must become a block,
+   * otherwise the paragraph it lands in keeps it as text — and the serialiser
+   * escapes the backslashes.
+   */
+  const inlineOnly = slice.content.firstChild?.isInline ?? false
+  if (inlineOnly && schema.nodes.paragraph) {
+    const text = slice.content.textBetween(0, slice.content.size, '')
+    const match = /\$\$([\s\S]+?)\$\$/.exec(text)
+    if (match && match.index !== undefined) {
+      const before = text.slice(0, match.index)
+      const after = text.slice(match.index + match[0].length)
+      const nodes: PMNode[] = []
+      if (before.trim()) nodes.push(schema.nodes.paragraph.create(null, schema.text(before)))
+      nodes.push(schema.nodes.mathBlock.create({ latex: normalizeLatex(match[1].trim()) }))
+      if (after.trim()) nodes.push(schema.nodes.paragraph.create(null, schema.text(after)))
+      return new SliceCtor(Fragment.fromArray(nodes), 0, 0)
     }
+  }
 
-    // Rich text can split the same formula across several nodes (a bold run,
-    // a link); look at the paragraph's whole text before going per-run.
-    if (node.isTextblock && node.textContent.trim().startsWith('$$')) {
-      const whole = BLOCK_ONLY.exec(node.textContent)
+  /** A paragraph carrying a display formula: text before, formula, text after. */
+  const splitDisplayMath = (node: PMNode): PMNode[] | null => {
+    const text = node.textContent
+    const match = /\$\$([\s\S]+?)\$\$/.exec(text)
+    if (!match || match.index === undefined) return null
+
+    const before = text.slice(0, match.index)
+    const after = text.slice(match.index + match[0].length)
+    const makeParagraph = (value: string): PMNode[] =>
+      value.trim().length > 0 ? [node.type.create(node.attrs, schema.text(value))] : []
+
+    return [
+      ...makeParagraph(before),
+      schema.nodes.mathBlock.create({ latex: normalizeLatex(match[1].trim()) }),
+      ...makeParagraph(after),
+    ]
+  }
+
+  const convert = (node: PMNode): PMNode[] => {
+    if (node.isTextblock) {
+      const whole = splitDisplayMath(node)
       if (whole) {
         changed = true
         sawBlock = true
-        return schema.nodes.mathBlock.create({ latex: normalizeLatex(whole[1].trim()) })
+        return whole
       }
-    }
 
-    if (node.isTextblock) {
       const parts: PMNode[] = []
       let touched = false
       node.forEach((child) => {
@@ -89,7 +113,9 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
           if (converted) {
             // Keep the run's formatting on the text pieces.
             for (const part of converted) {
-              parts.push(part.isText && child.marks.length ? schema.text(part.text ?? '', child.marks) : part)
+              parts.push(
+                part.isText && child.marks.length ? schema.text(part.text ?? '', child.marks) : part,
+              )
             }
             touched = true
             return
@@ -97,9 +123,9 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
         }
         parts.push(child)
       })
-      if (!touched) return node
+      if (!touched) return [node]
       changed = true
-      return node.type.create(node.attrs, parts, node.marks)
+      return [node.type.create(node.attrs, parts, node.marks)]
     }
 
     if (node.isBlock && node.childCount > 0) {
@@ -107,19 +133,19 @@ export function convertPastedMath(slice: Slice, schema: Schema): Slice {
       let touched = false
       node.forEach((child) => {
         const next = convert(child)
-        if (next !== child) touched = true
-        children.push(next)
+        if (next.length !== 1 || next[0] !== child) touched = true
+        children.push(...next)
       })
-      if (!touched) return node
+      if (!touched) return [node]
       changed = true
-      return node.type.create(node.attrs, children, node.marks)
+      return [node.type.create(node.attrs, children, node.marks)]
     }
 
-    return node
+    return [node]
   }
 
   const nodes: PMNode[] = []
-  slice.content.forEach((node) => nodes.push(convert(node)))
+  slice.content.forEach((node) => nodes.push(...convert(node)))
 
   if (!changed) return slice
   // Swapping a paragraph for a block node invalidates the open depths.
