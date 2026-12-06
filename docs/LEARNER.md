@@ -40,7 +40,7 @@
 ## harness 自己的部分
 
 - 导师（`nexus.tutor`）是 Chat 的默认 agent；工具 `find_points`、`learner_state`、`weak_points`、`recall`、`search_memory`、`remember`、`search_chats`。
-- 提议（`propose` 工具）：导师不直接改任何东西。`suggest_note_addition`（给笔记补一段）、`propose_progress`（对话里答题的 0–5 分）、`propose_point`（单个新知识点）、`propose_import`（一批主题和知识点，格式和手动 JSON 导入相同，采纳后走同一套导入合并逻辑，见 `learner/importFormat.ts`）在 Chat 里显示成卡片，学习者点「采纳」才执行：补进笔记、记成 `source: 'chat'` 的证据、新增知识点。决定会在下一条消息里告诉导师。工具的 `proposal.view/accept` 决定卡片内容和采纳后的动作。
+- 提议（`propose` 工具）：导师不直接改任何东西。`suggest_note_addition`（给笔记补一段）、`propose_progress`（对话里答题的 0–5 分）、`propose_point`（单个新知识点）、`propose_import`（一批主题和知识点，格式和手动 JSON 导入相同，采纳后走同一套导入合并逻辑，见 `learner/importFormat.ts`）在 Chat 里显示成卡片（Learn 还通过 `harness.tools` 提供 `propose_questions`：按题库导入格式、带得分点提议题目，采纳后写进 Learn 的题库；Learn 的界面和工具共用一个 store（`sharedLearnStore`），所以不会互相覆盖），学习者点「采纳」才执行：补进笔记、记成 `source: 'chat'` 的证据、新增知识点。决定会在下一条消息里告诉导师。工具的 `proposal.view/accept` 决定卡片内容和采纳后的动作。
 - 每条回答下面有「追加到笔记」（对话绑定了笔记时）和「存为新笔记」。
 - 对话右上角的「重放」：在新对话里按顺序重新问一遍原来的问题，用的是现在的提示词、工具和记忆，方便调提示词时对比前后的回答。
 - 每个 agent 的系统提示都带上记忆（总览、画像、相关知识点页），和插件自己的上下文合计不超过预算的 10%。

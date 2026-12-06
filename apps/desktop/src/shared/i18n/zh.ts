@@ -125,6 +125,7 @@ export const zh = {
   'chat.proposalNote': '建议补充笔记',
   'chat.proposalProgress': '建议记录学习情况',
   'chat.proposalPoint': '建议新增知识点',
+  'chat.proposalQuestions': '建议加入题库',
   'chat.proposalAccept': '采纳',
   'chat.proposalDismiss': '忽略',
   'chat.proposalAccepted': '已采纳',

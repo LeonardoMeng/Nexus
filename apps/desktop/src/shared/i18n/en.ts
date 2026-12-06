@@ -131,6 +131,7 @@ export const en = {
   'chat.proposalNote': 'Suggested addition',
   'chat.proposalProgress': 'Progress to record',
   'chat.proposalPoint': 'New knowledge point',
+  'chat.proposalQuestions': 'Questions to add',
   'chat.proposalAccept': 'Accept',
   'chat.proposalDismiss': 'Dismiss',
   'chat.proposalAccepted': 'Accepted',

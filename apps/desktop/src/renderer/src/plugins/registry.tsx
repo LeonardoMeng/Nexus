@@ -1,5 +1,6 @@
 import { BookOpenIcon } from '../components/Icons'
 import { LearnPlugin } from './learn/LearnPlugin'
+import { learnTools } from './learn/tools.ts'
 import type { PluginDefinition } from './types'
 
 /**
@@ -22,5 +23,7 @@ export const PLUGINS: PluginDefinition[] = [
     ],
     View: LearnPlugin,
     topicActions: [{ id: 'practice', labelKey: 'plugin.learn.practice', screen: 'practice' }],
+    // The tutor may suggest questions for Learn's bank (accepted in Chat).
+    harness: (api) => ({ tools: learnTools(api) }),
   },
 ]

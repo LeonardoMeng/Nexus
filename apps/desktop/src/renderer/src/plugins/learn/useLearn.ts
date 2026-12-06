@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PluginHostApi } from '../types'
 import type { PointStore } from './store.ts'
-import { createLearnStore } from './storeFactory.ts'
+import { onLearnChange, sharedLearnStore } from './storeFactory.ts'
+import { useApp } from '../../store'
 import type { Topic } from './topics.ts'
 import type { WeakPoint } from '../../learner/types.ts'
 import type {
@@ -43,7 +44,9 @@ export interface LearnState {
  * topic tree derived from the workspace.
  */
 export function useLearn(api: PluginHostApi): LearnState {
-  const store = useMemo(() => createLearnStore(api), [api])
+  const root = useApp((state) => state.root)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const store = useMemo(() => sharedLearnStore(api), [api, root])
 
   const [points, setPoints] = useState<Point[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
@@ -90,6 +93,10 @@ export function useLearn(api: PluginHostApi): LearnState {
     void reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
+
+  // Questions added from Chat (Learn's tools) land in the same store.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onLearnChange(() => void reload()), [store])
 
   // Points and mastery belong to the harness: follow changes made elsewhere (Chat, other plugins).
   useEffect(

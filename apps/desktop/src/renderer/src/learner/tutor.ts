@@ -30,6 +30,8 @@ export const TUTOR_SKILL = [
   'with propose_point when they meet one their notes do not have (propose_import for several points',
   'or new topics, in the import format). They decide; never say it was',
   'recorded before they accept.',
+  'A knowledge point without a review question is never reviewed: after teaching something new,',
+  'suggest questions with scoring points for it (propose_questions, if offered).',
 ].join('\n')
 
 /** Most knowledge points whose memory pages go into one prompt. */
