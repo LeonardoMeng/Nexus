@@ -95,6 +95,8 @@ export const zh = {
   'knowledge.topics': '主题',
   'knowledge.pointsLead': '这个工作区里要掌握的内容，以及你掌握得怎么样。复习、对话和插件都会更新同一份知识点。',
   'knowledge.colLastSeen': '最近一次',
+  'knowledge.colPrerequisites': '前置知识',
+  'knowledge.addPrerequisite': '添加前置知识…',
   'chat.settings': '设置',
   'chat.settingsLead': 'Chat 里所有 agent 使用的模型，以及每次对话的消耗上限。保存在本机；插件有各自的设置。',
   'chat.model': '模型',

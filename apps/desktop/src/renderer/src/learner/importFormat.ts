@@ -1,4 +1,4 @@
-import type { KnowledgePoint, StoredTopic } from './types.ts'
+import { nameKey, type KnowledgePoint, type StoredTopic } from './types.ts'
 import { mergeByName } from './store.ts'
 import { slugifyPath } from './topics.ts'
 
@@ -79,6 +79,14 @@ export function parseImport(raw: string): ParsedImport {
           ? item.topics.filter((a): a is string => typeof a === 'string').map(topicId)
           : [],
         createdAt: now,
+        // Names for now; planImport turns them into ids once every point is known.
+        ...(Array.isArray(item.prerequisites)
+          ? {
+              prerequisites: item.prerequisites.filter(
+                (a): a is string => typeof a === 'string' && a.trim() !== '',
+              ),
+            }
+          : {}),
       })
     }
     return {
@@ -110,9 +118,28 @@ export function planImport(
   existingTopics: StoredTopic[],
 ): ImportPlan {
   const merged = mergeByName(
-    existing.map((point) => ({ ...point, aliases: [...point.aliases], topics: [...point.topics] })),
-    parsed.points,
+    existing.map((point) => ({
+      ...point,
+      aliases: [...point.aliases],
+      topics: [...point.topics],
+      ...(point.prerequisites ? { prerequisites: [...point.prerequisites] } : {}),
+    })),
+    parsed.points.map((point) => ({ ...point, prerequisites: undefined })),
   )
+  // Prerequisites are written by name (or alias), and may name a point of the same import.
+  const byName = new Map<string, string>()
+  for (const point of merged.points) {
+    for (const name of [point.name, ...point.aliases]) byName.set(nameKey(name), point.id)
+  }
+  for (const incoming of parsed.points) {
+    if (!incoming.prerequisites?.length) continue
+    const target = merged.points.find((point) => nameKey(point.name) === nameKey(incoming.name) || point.aliases.some((alias) => nameKey(alias) === nameKey(incoming.name)))
+    if (!target) continue
+    const ids = incoming.prerequisites
+      .map((name) => byName.get(nameKey(name)) ?? (merged.points.some((point) => point.id === name) ? name : undefined))
+      .filter((id): id is string => !!id && id !== target.id)
+    if (ids.length > 0) target.prerequisites = Array.from(new Set([...(target.prerequisites ?? []), ...ids]))
+  }
   const known = new Set(existingTopics.map((topic) => topic.key))
   return {
     points: merged.points,

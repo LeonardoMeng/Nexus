@@ -28,9 +28,15 @@ export function learnerTools(learner: LearnerApi): AgentTool[] {
           const onPage = new Set((await learner.points.onPage(pageRel)).map((point) => point.id))
           points = points.filter((point) => onPage.has(point.id))
         }
-        return points
-          .slice(0, 25)
-          .map(({ id, name, aliases, statement, topics }) => ({ id, name, aliases, statement, topics }))
+        const names = new Map((await learner.points.list()).map((point) => [point.id, point.name]))
+        return points.slice(0, 25).map(({ id, name, aliases, statement, topics, prerequisites }) => ({
+          id,
+          name,
+          aliases,
+          statement,
+          topics,
+          ...(prerequisites?.length ? { prerequisites: prerequisites.map((pid) => names.get(pid) ?? pid) } : {}),
+        }))
       },
     },
     {
@@ -61,6 +67,21 @@ export function learnerTools(learner: LearnerApi): AgentTool[] {
             evidence: state[id]?.evidence ?? 0,
             lastSeenAt: state[id]?.lastSeenAt ?? null,
             recent: recent.map((entry) => ({ score: entry.score, source: entry.source, at: entry.at.slice(0, 10) })),
+            ...(point.prerequisites?.length
+              ? {
+                  prerequisites: await Promise.all(
+                    point.prerequisites.map(async (pid) => {
+                      const prerequisite = await learner.points.get(pid)
+                      const known = (await learner.state([pid]))[pid]
+                      return {
+                        id: pid,
+                        name: prerequisite?.name ?? pid,
+                        mastery: known && known.evidence > 0 ? Math.round(known.mastery * 100) / 100 : null,
+                      }
+                    }),
+                  ),
+                }
+              : {}),
           })
         }
         return out
@@ -71,7 +92,8 @@ export function learnerTools(learner: LearnerApi): AgentTool[] {
       kind: 'read',
       description:
         'Knowledge points the learner is weak on right now, weakest first, with reasons (low mastery, ' +
-        'recent mistakes, a misconception noted in memory). Optionally only those of one page.',
+        'recent mistakes, a misconception noted in memory) and their shaky prerequisites (weak or never ' +
+        'seen), which may be the real gap. Optionally only those of one page.',
       parameters: {
         type: 'object',
         properties: { pageRel: { type: 'string', description: 'Only this page (optional)' } },

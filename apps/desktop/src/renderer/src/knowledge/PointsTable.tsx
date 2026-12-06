@@ -49,6 +49,7 @@ export function PointsTable({
   const [ascending, setAscending] = useState(true)
 
   const topicById = useMemo(() => new Map(topics.map((topic) => [topic.id, topic])), [topics])
+  const nameById = useMemo(() => new Map(points.map((point) => [point.id, point.name])), [points])
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -225,6 +226,7 @@ export function PointsTable({
                 {header('name', t('knowledge.colName'))}
                 <th>{t('knowledge.colTopics')}</th>
                 <th>{t('knowledge.colStatement')}</th>
+                <th>{t('knowledge.colPrerequisites')}</th>
                 {header('mastery', t('knowledge.colMastery'))}
                 {header('evidence', t('knowledge.colReviews'))}
                 {header('seen', t('knowledge.colLastSeen'))}
@@ -249,6 +251,19 @@ export function PointsTable({
                     </div>
                   </td>
                   <td className="ptable__statement">{point.statement}</td>
+                  <td>
+                    <div className="ptable__chips">
+                      {(point.prerequisites ?? []).length === 0 ? (
+                        <span className="ptable__muted">—</span>
+                      ) : (
+                        (point.prerequisites ?? []).map((id) => (
+                          <span key={id} className="chip">
+                            {nameById.get(id) ?? id}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <span className={`mastery${point.mastery >= 0.7 ? ' is-high' : ''}`}>
                       {Math.round(point.mastery * 100)}%

@@ -94,5 +94,32 @@ chk('路径写法转成主题 id', mha && mha.topics.includes('ai/transformer'))
 chk('同名按名字合并不重复', afterPoints.filter((point) => nameKey(point.name) === 'softmax').length === 1 && softmax.statement === '把分数变成和为 1 的概率')
 chk('再提议同样内容只剩合并', (await tools.propose_import.run(batchInput)).includes('0 new points'))
 
+// ---- prerequisites ---------------------------------------------------------
+const prereqBlock = {
+  root: 'AI',
+  points: [
+    { name: 'Self-Attention', statement: 'Q K V 来自同一序列', topics: ['AI/Transformer'], prerequisites: ['归一化指数'] },
+    { name: 'Multi-Head Attention', statement: '多组注意力', topics: ['AI/Transformer'], prerequisites: ['Self-Attention', 'Nope'] },
+  ],
+}
+await tools.propose_import.proposal.accept({ payload: prereqBlock })
+const byName = Object.fromEntries((await api.points.list()).map((point) => [point.name, point]))
+chk('前置写名字或别名，导入后变成 id', byName['Self-Attention'].prerequisites?.[0] === 'p1', JSON.stringify(byName['Self-Attention'].prerequisites))
+chk('前置可以指向同一批导入的点，未知名字丢掉', JSON.stringify(byName['Multi-Head Attention'].prerequisites) === JSON.stringify([byName['Self-Attention'].id]))
+await tools.propose_import.proposal.accept({ payload: { points: [{ name: 'Multi-Head Attention', statement: '多组注意力', prerequisites: ['Softmax'] }] } })
+const mhaAgain = (await api.points.list()).find((point) => point.name === 'Multi-Head Attention')
+chk('再次导入时前置合并', mhaAgain.prerequisites.length === 2 && mhaAgain.prerequisites.includes('p1'))
+await tools.propose_point.proposal.accept({ name: 'Positional Encoding', statement: '加上位置信息', prerequisites: ['self-attention'] })
+const pe = (await api.points.list()).find((point) => point.name === 'Positional Encoding')
+chk('单个提议也能带前置', pe.prerequisites?.[0] === byName['Self-Attention'].id)
+
+for (let i = 0; i < 6; i += 1) await api.report([{ pointId: 'p1', score: 5, at: new Date().toISOString(), source: 'learn' }])
+await api.report([{ pointId: byName['Multi-Head Attention'].id, score: 1, at: new Date().toISOString(), source: 'learn' }])
+const weakNow = await api.weakPoints()
+const mhaWeak = weakNow.find((entry) => entry.pointId === byName['Multi-Head Attention'].id)
+const shaky = mhaWeak?.shakyPrerequisites?.map((entry) => entry.name) ?? []
+chk('薄弱点带出没掌握的前置', shaky.includes('Self-Attention'), JSON.stringify(mhaWeak))
+chk('掌握了的前置不算', !shaky.includes('Softmax'), JSON.stringify(shaky))
+
 console.log(failed === 0 ? 'all good' : `${failed} failed`)
 process.exit(failed === 0 ? 0 : 1)

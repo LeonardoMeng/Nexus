@@ -111,6 +111,7 @@ export function KnowledgeView({ page }: { page: 'points' | 'topics' }): JSX.Elem
       {dialog === 'point' && (
         <PointDialog
           topics={topics}
+          points={points}
           onClose={() => setDialog(null)}
           onSave={async (point) => {
             await api.points.upsert([point])

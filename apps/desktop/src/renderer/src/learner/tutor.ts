@@ -32,6 +32,10 @@ export const TUTOR_SKILL = [
   'recorded before they accept.',
   'A knowledge point without a review question is never reviewed: after teaching something new,',
   'suggest questions with scoring points for it (propose_questions, if offered).',
+  '',
+  'Knowledge points may list prerequisites. When the learner is stuck on a point, check its',
+  'prerequisites (learner_state, weak_points) before explaining it again: the gap is often there,',
+  'and a question about the prerequisite finds out.',
 ].join('\n')
 
 /** Most knowledge points whose memory pages go into one prompt. */

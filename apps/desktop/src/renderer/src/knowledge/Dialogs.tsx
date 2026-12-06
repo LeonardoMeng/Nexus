@@ -8,10 +8,13 @@ import type { KnowledgePoint, StoredTopic } from '../learner/types.ts'
 /** Create a knowledge point. */
 export function PointDialog({
   topics,
+  points = [],
   onClose,
   onSave,
 }: {
   topics: StoredTopic[]
+  /** Existing points, to choose prerequisites from. */
+  points?: KnowledgePoint[]
   onClose: () => void
   onSave: (point: KnowledgePoint) => Promise<void> | void
 }): JSX.Element {
@@ -21,6 +24,7 @@ export function PointDialog({
   const [statement, setStatement] = useState('')
   const [detail, setDetail] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const [prerequisites, setPrerequisites] = useState<string[]>([])
 
   const valid = name.trim().length > 0 && statement.trim().length > 0
 
@@ -51,6 +55,7 @@ export function PointDialog({
                   statement: statement.trim(),
                   detail: detail.trim() || undefined,
                   topics: selected,
+                  ...(prerequisites.length > 0 ? { prerequisites } : {}),
                   createdAt: now,
                 }),
               ).then(onClose)
@@ -122,6 +127,40 @@ export function PointDialog({
           })}
         </div>,
         'topics',
+      )}
+      {field(
+        t('knowledge.colPrerequisites'),
+        <div className="formfield__chips">
+          {prerequisites.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className="chip is-on"
+              title={t('knowledge.delete')}
+              onClick={() => setPrerequisites(prerequisites.filter((entry) => entry !== id))}
+            >
+              {points.find((point) => point.id === id)?.name ?? id} ×
+            </button>
+          ))}
+          <select
+            className="plugin-select"
+            value=""
+            onChange={(event) => {
+              if (event.target.value) setPrerequisites([...prerequisites, event.target.value])
+            }}
+          >
+            <option value="">{t('knowledge.addPrerequisite')}</option>
+            {points
+              .filter((point) => !prerequisites.includes(point.id))
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((point) => (
+                <option key={point.id} value={point.id}>
+                  {point.name}
+                </option>
+              ))}
+          </select>
+        </div>,
+        'prerequisites',
       )}
     </Shell>
   )

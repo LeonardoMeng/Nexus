@@ -60,3 +60,11 @@
 
 - `npm run test:learn`：`scripts/learner-test.mjs`（harness + Learn 一起：分工、证据与掌握度、薄弱点、多人、继承、隐私、迁移）以及 Learn 原有的排期、主题、练习测试。
 - `npm run test:memory`：记忆和每日整理。
+
+## 前置知识
+
+知识点可以带 `prerequisites`，存的是其他知识点的 id，表示要先懂哪些点。
+- 导入格式里按名字或别名写（`"prerequisites": ["Self-Attention"]`），可以指向同一批导入的点；`planImport` 负责把名字转成 id，找不到的名字会丢掉。同名合并时，前置取并集。
+- 「知识点」页：表格多一列「前置知识」；新建知识点时可以选前置。
+- `weak_points` 会给每个薄弱点附上 `shakyPrerequisites`（掌握度低于 0.6 或从没有证据的前置），`learner_state` 和 `find_points` 也会列出前置。导师的提示词要求：学习者卡住时，先查前置，而不是把同一个点再讲一遍。
+

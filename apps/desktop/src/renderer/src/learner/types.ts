@@ -17,10 +17,15 @@ export interface KnowledgePoint {
   detail?: string
   /** Topic ids (heading paths) this point belongs to — many-to-many. */
   topics: string[]
+  /**
+   * Ids of the points one has to understand first (Multi-Head Attention needs
+   * Self-Attention). When the learner is stuck here, look there.
+   */
+  prerequisites?: string[]
   createdAt: string
 }
 
-export const KNOWLEDGE_KEYS = ['id', 'name', 'aliases', 'statement', 'detail', 'topics', 'createdAt'] as const
+export const KNOWLEDGE_KEYS = ['id', 'name', 'aliases', 'statement', 'detail', 'topics', 'prerequisites', 'createdAt'] as const
 
 /** A heading of a note page that groups knowledge points. */
 export interface StoredTopic {
@@ -75,6 +80,8 @@ export interface WeakPoint {
   name: string
   mastery: number
   reasons: ('low-mastery' | 'recent-mistakes' | 'misconception')[]
+  /** Its prerequisites that are weak or never seen: maybe the real gap. */
+  shakyPrerequisites?: { pointId: string; name: string; mastery: number | null }[]
 }
 
 export interface LearnerUser {

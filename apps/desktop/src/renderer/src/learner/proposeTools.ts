@@ -37,7 +37,13 @@ export function proposeTools(learner: LearnerApi): AgentTool[] {
     const aliases = (Array.isArray(input.aliases) ? input.aliases : [])
       .filter((alias): alias is string => typeof alias === 'string' && alias.trim() !== '')
       .map((alias) => alias.trim())
-    return { name, statement, topics, aliases, reason: str(input.reason) || undefined }
+    const all = await learner.points.list()
+    const prerequisites = (Array.isArray(input.prerequisites) ? input.prerequisites : []).flatMap((value) => {
+      if (typeof value !== 'string') return []
+      const hit = all.find((point) => point.id === value || [point.name, ...point.aliases].some((alias) => nameKey(alias) === nameKey(value)))
+      return hit ? [hit.id] : []
+    })
+    return { name, statement, topics, aliases, prerequisites, reason: str(input.reason) || undefined }
   }
 
   const batch = async (input: Record<string, unknown>) => {
@@ -56,7 +62,8 @@ export function proposeTools(learner: LearnerApi): AgentTool[] {
       description:
         'Suggest adding a block of topics and knowledge points that came up in this chat, in the same ' +
         'JSON the learner imports by hand: {"root": "<top topic>", "topics": [{"title", "parent"}], ' +
-        '"points": [{"name", "statement", "aliases"?, "detail"?, "topics": ["<topic path, e.g. AI/Basics>"]}]}. ' +
+        '"points": [{"name", "statement", "aliases"?, "detail"?, "topics": ["<topic path, e.g. AI/Basics>"], ' +
+        '"prerequisites"?: ["<name of a point to understand first>"]}]}. ' +
         'Reuse existing topics (check find_points and their topics first); points with a known name or ' +
         'alias are merged, not duplicated. The learner sees what would be added and decides. Prefer it ' +
         'over propose_point when there are several points or new topics.',
@@ -138,6 +145,11 @@ export function proposeTools(learner: LearnerApi): AgentTool[] {
           statement: { type: 'string', description: 'What a correct answer must say, one or two sentences' },
           aliases: { type: 'array', items: { type: 'string' } },
           topics: { type: 'array', items: { type: 'string' }, description: 'Existing topic ids (optional)' },
+          prerequisites: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Names of existing points one must understand first (optional)',
+          },
           reason: { type: 'string', description: 'Why it is worth keeping' },
         },
         required: ['name', 'statement'],
@@ -152,9 +164,17 @@ export function proposeTools(learner: LearnerApi): AgentTool[] {
           return { title: name, markdown: statement, reason }
         },
         accept: async (input) => {
-          const { name, statement, topics, aliases } = await newPoint(input)
+          const { name, statement, topics, aliases, prerequisites } = await newPoint(input)
           await learner.points.upsert([
-            { id: crypto.randomUUID(), name, aliases, statement, topics, createdAt: new Date().toISOString() },
+            {
+              id: crypto.randomUUID(),
+              name,
+              aliases,
+              statement,
+              topics,
+              ...(prerequisites.length > 0 ? { prerequisites } : {}),
+              createdAt: new Date().toISOString(),
+            },
           ])
         },
       },

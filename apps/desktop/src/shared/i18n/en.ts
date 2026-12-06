@@ -101,6 +101,8 @@ export const en = {
   'knowledge.topics': 'Topics',
   'knowledge.pointsLead': 'What there is to know in this workspace, and how well you know it. Reviews, chats and plugins all add to the same points.',
   'knowledge.colLastSeen': 'Last seen',
+  'knowledge.colPrerequisites': 'Prerequisites',
+  'knowledge.addPrerequisite': 'Add a prerequisite…',
   'chat.settings': 'Settings',
   'chat.settingsLead': 'The model every agent in Chat uses, and limits for each conversation. Saved on this machine. Plugins keep their own settings.',
   'chat.model': 'Model',
