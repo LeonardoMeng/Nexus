@@ -2,10 +2,10 @@
  * Daily memory sorting ("dreaming"): when it runs, what it reads, what it
  * writes, and that a bad reply writes nothing. Driven by a scripted model.
  *
- *   npm run test:dream
+ *   npm run test:memory
  */
-import { MemoryStore } from '../apps/desktop/src/renderer/src/plugins/learn/memory.ts'
-import { dream, isDue, parseFiles } from '../apps/desktop/src/renderer/src/plugins/learn/dream.ts'
+import { MemoryStore } from '../apps/desktop/src/renderer/src/learner/memory.ts'
+import { dream, isDue, parseFiles } from '../apps/desktop/src/renderer/src/learner/dream.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -63,6 +63,7 @@ function scripted(replies) {
   return { chat, requests }
 }
 
+const evidenceLog = []
 const bank = [
   { id: 'p1', name: 'Bayes rule', aliases: [], topics: ['t1'], mastery: 0.4, reviews: 3 },
   { id: 'p2', name: 'Variance', aliases: [], topics: ['t2'], mastery: 0.9, reviews: 8 },
@@ -76,6 +77,7 @@ function setup(replies, port = memoryPort()) {
     chat: model.chat,
     points: async () => bank,
     pointsInPlay: async (pageRel) => (pageRel === 'prob.md' ? ['p1'] : []),
+    evidenceSince: async (since) => evidenceLog.filter((entry) => !since || entry.at > since),
     language: 'en',
     now,
   }
@@ -120,9 +122,9 @@ await memory.remember('Prefers pictures over formulas.', { by: 'tutor', pointId:
 await memory.save('profile', '- Likes short questions.', { by: 'you' })
 const run = await dream(deps)
 const prompt = model.requests[0]?.messages[0]?.content ?? ''
-chk('run ok', run?.result === 'ok' && run.chats === 1 && run.notes === 1 && run.changes === 2, JSON.stringify(run))
+chk('run ok', run?.result === 'ok' && run.chats === 2 && run.notes === 1 && run.changes === 2, JSON.stringify(run))
 chk('prompt has the tutor chat', prompt.includes('mixing up P(A|B)') && prompt.includes('"Bayes"'))
-chk('prompt skips other agents', !prompt.includes('NOT FOR LEARN'))
+chk('prompt has every agent\'s chats', prompt.includes('NOT FOR LEARN'))
 chk('prompt skips tool output', !prompt.includes('SECRET TOOL OUTPUT'))
 chk('prompt has the note', prompt.includes('Prefers pictures'))
 chk('prompt has point with mastery', prompt.includes('p1: Bayes rule (mastery 40%'))
@@ -135,7 +137,7 @@ const log = await memory.changelog()
 chk('changes logged as dream with one batch', log.slice(0, 2).every((c) => c.by === 'dream' && c.batch === run.batch && c.reason))
 chk('inbox cleared', (await memory.inbox()).length === 0)
 const state = await memory.dreamState()
-chk('chat marked processed', state.processed.c1 === chats[0].updatedAt && !state.processed.c2)
+chk('chats marked processed', state.processed.c1 === chats[0].updatedAt && state.processed.c2 === chats[1].updatedAt)
 chk('run recorded', state.lastRunAt === now().toISOString() && state.runs.at(-1).result === 'ok')
 
 // -- not again the same day; a changed chat comes back next day
@@ -182,6 +184,20 @@ chk('undo run removes its files', port.files.get('users/u1/memory/MEMORY.md') ==
   const { deps: d } = setup([{ error: 'no key' }])
   const failed = await dream(d)
   chk('model error recorded', failed?.result === 'failed' && failed.reason === 'no key')
+}
+
+// -- review misses alone start a run and reach the prompt
+{
+  const { deps: d, model: m } = setup([JSON.stringify({ files: [] })])
+  d.chats = { list: async () => [], read: async () => null }
+  evidenceLog.push({ pointId: 'p1', score: 1, at: '2026-12-08T00:00:00Z', source: 'learn', detail: 'swapped A and B' })
+  evidenceLog.push({ pointId: 'p2', score: 5, at: '2026-12-08T00:00:00Z', source: 'learn' })
+  const r = await dream(d)
+  const sent = m.requests[0]?.messages[0]?.content ?? ''
+  chk('misses alone start a run', r?.result === 'ok')
+  chk('misses reach the prompt', sent.includes('p1: 1 (learn) swapped A and B') && !sent.includes('p2: 5'))
+  chk('missed point is in play', sent.includes('## p1: Bayes rule'))
+  evidenceLog.length = 0
 }
 
 // -- paused

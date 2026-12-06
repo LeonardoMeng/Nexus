@@ -86,6 +86,13 @@ export function useLearn(api: PluginHostApi): LearnState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
 
+  // Points and mastery belong to the harness: follow changes made elsewhere (Chat, other plugins).
+  useEffect(
+    () => api.learner.onChange(() => void reload()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [api],
+  )
+
   return {
     store,
     points,

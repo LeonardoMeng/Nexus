@@ -35,8 +35,8 @@ export const LIMITS: Record<MemoryKind, { lines: number; bytes: number }> = {
   point: { lines: 80, bytes: 8192 },
 }
 
-/** Who made a change: the person on the memory page, the tutor, or dreaming. */
-export type MemoryAuthor = 'you' | 'tutor' | 'dream'
+/** Who made a change: the person on the memory page, the tutor, dreaming, or a plugin (`plugin:learn`). */
+export type MemoryAuthor = 'you' | 'tutor' | 'dream' | `plugin:${string}`
 
 export interface PointPage {
   pointId: string

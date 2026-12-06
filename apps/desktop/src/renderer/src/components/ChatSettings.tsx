@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../i18n'
+import { LearnerSection } from './LearnerSection'
 import { useChat } from '../agent/chatState.ts'
 import { DEFAULT_BUDGET, type AgentBudget } from '../agent/types.ts'
 
@@ -144,6 +145,7 @@ export function ChatSettings(): JSX.Element {
               {saved && <span className="plugin-page__meta">{t('chat.saved')}</span>}
             </div>
             <p className="plugin-page__meta">{config?.path}</p>
+            <LearnerSection />
           </div>
         </div>
       </div>

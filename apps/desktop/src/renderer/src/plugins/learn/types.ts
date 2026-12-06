@@ -1,26 +1,21 @@
-/** Data shapes owned by the Learn plugin. Storage is not implied by them. */
+/**
+ * Data shapes of the Learn plugin: the review side of learning. The knowledge
+ * points, topics and mastery belong to the harness (`learner/`); Learn adds
+ * questions, a review schedule and a review log.
+ */
+import type { KnowledgePoint, LearnerUser } from '../../learner/types.ts'
+
+export type { DataPort, KnowledgePoint, StoredTopic } from '../../learner/types.ts'
+export { nameKey } from '../../learner/types.ts'
 
 export type QuestionLanguage = 'en' | 'zh'
 
 /**
- * One concept plus the claim the learner must be able to state.
- *
- * This is the view the screens work with: the shared description of the
- * concept (`PointRecord`, kept in the workspace for everyone) joined with the
- * current person's progress on it (`PointState`, under `users/<id>/`).
+ * The point as Learn's screens see it: the harness's knowledge point, its
+ * mastery (from the harness), and Learn's own schedule for it.
  */
-export interface Point {
-  /** Stable, generated once; never derived from the name. */
-  id: string
-  /** Canonical name; two points with the same normalised name are the same. */
-  name: string
-  aliases: string[]
-  /** What a correct answer must say. Used as the grading reference. */
-  statement: string
-  detail?: string
-  /** Topic ids (heading paths) this point belongs to — many-to-many. */
-  topics: string[]
-  createdAt: string
+export interface Point extends KnowledgePoint {
+  /** From the harness; Learn reports scores, never writes it. */
   mastery: number
   reviews: number
   lastReviewedAt: string | null
@@ -43,25 +38,6 @@ export const EMPTY_POINT_STATE: PointState = {
   reviews: 0,
   lastReviewedAt: null,
   dueAt: null,
-}
-
-/** A topic that has been imported into the plugin. */
-export interface StoredTopic {
-  /**
-   * Stable identity: page + heading text. Moving the heading under another
-   * parent keeps the key, so the change can be reported instead of looking new.
-   */
-  key: string
-  /** Slug of the full path; changes when the heading moves. */
-  id: string
-  path: string[]
-  level: number
-  pageRel: string
-  importedAt: string
-  /** Cross-scope grouping label (e.g. "python"); optional. */
-  concept?: string
-  /** Position among siblings (same parent). Missing = last. */
-  order?: number
 }
 
 /**
@@ -102,11 +78,8 @@ export const EMPTY_QUESTION_STATE: QuestionState = {
   bookmarked: false,
 }
 
-/** Whose progress the store reads and writes. */
-export interface LearnUser {
-  id: string
-  name: string
-}
+/** Whose progress the store reads and writes (the harness's learner). */
+export type LearnUser = LearnerUser
 
 /** Another person whose progress is stored in this workspace. */
 export interface OtherLearner {
@@ -144,25 +117,4 @@ export const DEFAULT_SETTINGS: LearnSettings = {
   model: 'deepseek-chat',
   dailyLimit: 20,
   questionLanguage: 'en',
-}
-
-/**
- * The only way the store touches storage.
- *
- * This is the seam that lets another backend (SQLite file, remote service) be
- * plugged in later: it knows file names, a remote store would ignore them.
- */
-export interface DataPort {
-  /** Top-level files, or the entries of `dir` when given. */
-  list(dir?: string): Promise<string[]>
-  /** `file` may be a path such as `users/<id>/state.json`. */
-  read(file: string): Promise<string | null>
-  write(file: string, contents: string): Promise<void>
-  /** Optional: backends without it leave legacy files in place. */
-  remove?(file: string): Promise<void>
-}
-
-/** Normalise a name for identity comparison (" Self-Attention " → "self attention"). */
-export function nameKey(name: string): string {
-  return name.trim().toLowerCase().replace(/[\s_-]+/g, ' ')
 }

@@ -8,6 +8,7 @@ import type {
   ReviewLog,
   StoredTopic,
 } from './types.ts'
+import type { LearnerApi } from '../../learner/api.ts'
 
 /**
  * Storage contract.
@@ -78,12 +79,10 @@ export interface PointStore {
   setPrivate(value: boolean): Promise<void>
 }
 
-/** Who the store works for; resolved lazily so the host can answer asynchronously. */
-export type UserSource = LearnUser | (() => Promise<LearnUser>)
-
 export interface StoreOptions {
-  user: UserSource
-  /** Optional git control for the per-person directory. */
+  /** The harness's learner model: points, topics, mastery, identity. */
+  learner?: LearnerApi
+  /** Optional git control for Learn's per-person directory. */
   privacy?: {
     ignored(dir: string): Promise<boolean>
     setIgnored(dir: string, ignored: boolean): Promise<void>

@@ -4,13 +4,12 @@ import {
   EMPTY_QUESTION_STATE,
   POINT_STATE_KEYS,
   QUESTION_STATE_KEYS,
-  nameKey,
   type DataPort,
+  type KnowledgePoint,
   type LearnSettings,
   type LearnUser,
   type OtherLearner,
   type Point,
-  type PointRecord,
   type PointState,
   type Question,
   type QuestionRecord,
@@ -19,29 +18,32 @@ import {
   type StoredTopic,
 } from './types.ts'
 import { registerStoreBackend, type PointStore, type StoreOptions } from './store.ts'
+import type { LearnerApi } from '../../learner/api.ts'
 
 /** Shared by everyone who opens the workspace. */
-const POINTS_FILE = 'points.json'
-const TOPICS_FILE = 'topics.json'
 const QUESTIONS_FILE = 'questions.json'
+/** Before the harness owned them, Learn kept these; only read for migration. */
+const LEGACY_POINTS_FILE = 'points.json'
 
 /** Per person, under `users/<id>/`. */
 const USERS_DIR = 'users'
-const PROFILE_FILE = 'profile.json'
 const STATE_FILE = 'state.json'
 const REVIEWS_FILE = 'reviews.jsonl'
 const SETTINGS_FILE = 'settings.json'
 
-/** v2: progress moved out of the shared files into `users/<id>/state.json`. */
 const SCHEMA_VERSION = 2
 
+/** Learn's per-person file: the schedule of each point and the attempts on each question. */
 interface StateFile {
   version: number
-  points: Record<string, PointState>
+  points: Record<string, Omit<PointState, 'mastery'> & { mastery?: number }>
   questions: Record<string, QuestionState>
 }
 
 const emptyState = (): StateFile => ({ version: 1, points: {}, questions: {} })
+
+/** The schedule part of a point (everything Learn keeps per person but mastery). */
+const SCHEDULE_KEYS = POINT_STATE_KEYS.filter((key) => key !== 'mastery')
 
 /** Copies the listed keys that are present (an absent key stays absent). */
 function pick<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {
@@ -65,34 +67,32 @@ function hasAny(source: object, keys: readonly string[]): boolean {
 const SAFE_ID = /^[\w-]+$/
 
 /**
- * JSON/JSONL backend.
+ * Learn's store: the review side of learning, on top of the harness's
+ * learner model.
  *
- * Chosen for this size of data (thousands of points, tens of thousands of
- * reviews) because it stays diffable and hand-editable. Writes are serialised
- * through one promise chain, so two rapid calls cannot interleave a read with a
- * half-finished write.
- *
- * What a concept *is* (points, questions, topics) is shared at the top of the
- * plugin directory; what one person has *done* with it (mastery, attempts,
- * reviews, settings) lives under `users/<id>/`. Each person writes only their
- * own directory, so two people committing the same workspace never conflict.
+ * Knowledge points, topics and mastery come from the harness through the
+ * learner API; Learn keeps the question bank (shared), and per person the
+ * review schedule, question attempts, review log and settings. A review
+ * logged here is also reported to the harness as evidence, which is how
+ * mastery moves. The screens still see one joined `Point`.
  */
 export class JsonPointStore implements PointStore {
   readonly kind = 'json'
 
-  private pointRecords: PointRecord[] | null = null
   private questionRecords: QuestionRecord[] | null = null
-  private topics: StoredTopic[] | null = null
   private state: StateFile | null = null
   private reviews: ReviewLog[] | null = null
   private queue: Promise<unknown> = Promise.resolve()
   private resolvedUser: LearnUser | null = null
+  private ready: Promise<void> | null = null
 
   private readonly port: DataPort
   private readonly options: StoreOptions
+  private readonly learner: LearnerApi
 
-  constructor(port: DataPort, options: StoreOptions = { user: { id: 'local', name: 'local' } }) {
+  constructor(port: DataPort, learner: LearnerApi, options: StoreOptions = {}) {
     this.port = port
+    this.learner = learner
     this.options = options
   }
 
@@ -104,8 +104,7 @@ export class JsonPointStore implements PointStore {
 
   private async me(): Promise<LearnUser> {
     if (this.resolvedUser) return this.resolvedUser
-    const source = this.options.user
-    const user = typeof source === 'function' ? await source() : source
+    const user = await this.learner.me()
     if (!SAFE_ID.test(user.id)) throw new Error(`invalid user id: ${user.id}`)
     this.resolvedUser = user
     return user
@@ -115,44 +114,30 @@ export class JsonPointStore implements PointStore {
     return `${USERS_DIR}/${userId ?? (await this.me()).id}/${file}`
   }
 
-  async init(): Promise<void> {
-    await this.run(async () => {
-      await this.writeProfile()
+  init(): Promise<void> {
+    this.ready ??= this.run(async () => {
       await this.migrateLegacy()
-      await this.loadPointRecords()
-      await this.loadState()
-      await this.loadReviews()
+      await this.followInheritance()
+      await this.followPrivacy()
     })
+    return this.ready
   }
 
   user(): Promise<LearnUser> {
-    return this.me()
+    return this.learner.me()
   }
 
-  refreshUser(): Promise<void> {
-    return this.run(async () => {
-      this.resolvedUser = null
-      await this.writeProfile()
-    })
-  }
-
-  /** `profile.json` says whose directory this is, so others can tell. */
-  private async writeProfile(): Promise<void> {
-    const user = await this.me()
-    const path = await this.userFile(PROFILE_FILE)
-    const raw = await this.port.read(path)
-    const next = JSON.stringify({ id: user.id, name: user.name }, null, 2)
-    if (raw !== next) await this.port.write(path, next)
+  async refreshUser(): Promise<void> {
+    this.resolvedUser = null
   }
 
   /**
-   * Before v2 everything lived in the shared files. Progress found there moves
-   * to the current person (whoever opens the workspace first after upgrading —
-   * in practice the person who made it), and the shared files are rewritten
-   * without it. Runs once: afterwards there is nothing left to move.
+   * Before v2 everything lived in the shared files. The current person's
+   * schedule and attempts found there move to `users/<id>/`. (The points
+   * themselves and mastery are the harness's now; it copies them on its side.)
    */
   private async migrateLegacy(): Promise<void> {
-    const rawPoints = parseRawList(await this.port.read(POINTS_FILE), 'points')
+    const rawPoints = parseRawList(await this.port.read(LEGACY_POINTS_FILE), 'points')
     const rawQuestions = parseRawList(await this.port.read(QUESTIONS_FILE), 'questions')
     const legacyPoints = rawPoints.some((entry) => hasAny(entry, POINT_STATE_KEYS))
     const legacyQuestions = rawQuestions.some((entry) => hasAny(entry, QUESTION_STATE_KEYS))
@@ -162,15 +147,11 @@ export class JsonPointStore implements PointStore {
     if (!legacyPoints && !legacyQuestions && !legacyReviews?.trim() && legacySettings === null) return
 
     const state = await this.loadState()
-
     if (legacyPoints) {
       for (const point of sanitisePoints(rawPoints as unknown as Point[])) {
         state.points[point.id] ??= { ...EMPTY_POINT_STATE, ...pick(point, POINT_STATE_KEYS) }
       }
-      this.pointRecords = sanitisePoints(rawPoints as unknown as Point[]).map(toPointRecord)
-      await this.flushPointRecords()
     }
-
     if (legacyQuestions) {
       const questions = sanitiseQuestions(rawQuestions)
       for (const question of questions) {
@@ -182,7 +163,6 @@ export class JsonPointStore implements PointStore {
       this.questionRecords = questions.map(toQuestionRecord)
       await this.flushQuestionRecords()
     }
-
     if (legacyPoints || legacyQuestions) await this.flushState()
 
     if (legacyReviews?.trim()) {
@@ -191,7 +171,6 @@ export class JsonPointStore implements PointStore {
       await this.flushReviews()
       await this.dropLegacy(REVIEWS_FILE)
     }
-
     if (legacySettings !== null) {
       const path = await this.userFile(SETTINGS_FILE)
       if ((await this.port.read(path)) === null) await this.port.write(path, legacySettings)
@@ -199,17 +178,34 @@ export class JsonPointStore implements PointStore {
     }
   }
 
+  /**
+   * When the harness took over someone else's records, take over their
+   * schedule, attempts, log and settings too — once, while ours are empty.
+   */
+  private async followInheritance(): Promise<void> {
+    const from = await this.learner.identity.inheritedFrom()
+    if (!from || !SAFE_ID.test(from) || from === (await this.me()).id) return
+    if ((await this.port.read(await this.userFile(STATE_FILE))) !== null) return
+    for (const file of [STATE_FILE, REVIEWS_FILE, SETTINGS_FILE]) {
+      const raw = await this.port.read(await this.userFile(file, from))
+      if (raw !== null) await this.port.write(await this.userFile(file), raw)
+    }
+    this.state = null
+    this.reviews = null
+  }
+
+  /** "Don't commit my records" is set once, in the harness; Learn's directory follows it. */
+  private async followPrivacy(): Promise<void> {
+    if (!this.options.privacy) return
+    const dir = `${USERS_DIR}/${(await this.me()).id}`
+    const wanted = await this.learner.identity.isPrivate()
+    if ((await this.options.privacy.ignored(dir)) !== wanted) await this.options.privacy.setIgnored(dir, wanted)
+  }
+
   /** Removes a moved file; without `remove`, empties it so it is not moved twice. */
   private async dropLegacy(file: string): Promise<void> {
     if (this.port.remove) await this.port.remove(file)
     else await this.port.write(file, '')
-  }
-
-  private async loadPointRecords(): Promise<PointRecord[]> {
-    if (this.pointRecords) return this.pointRecords
-    const raw = parseRawList(await this.port.read(POINTS_FILE), 'points')
-    this.pointRecords = sanitisePoints(raw as unknown as Point[]).map(toPointRecord)
-    return this.pointRecords
   }
 
   private async loadQuestionRecords(): Promise<QuestionRecord[]> {
@@ -229,20 +225,6 @@ export class JsonPointStore implements PointStore {
     if (this.reviews) return this.reviews
     this.reviews = parseReviews(await this.port.read(await this.userFile(REVIEWS_FILE)))
     return this.reviews
-  }
-
-  private async loadTopics(): Promise<StoredTopic[]> {
-    if (this.topics) return this.topics
-    const raw = await this.port.read(TOPICS_FILE)
-    this.topics = parseTopics(raw)
-    return this.topics
-  }
-
-  private async flushPointRecords(): Promise<void> {
-    await this.port.write(
-      POINTS_FILE,
-      JSON.stringify({ version: SCHEMA_VERSION, points: this.pointRecords ?? [] }, null, 2),
-    )
   }
 
   private async flushQuestionRecords(): Promise<void> {
@@ -265,53 +247,50 @@ export class JsonPointStore implements PointStore {
     )
   }
 
-  /** Shared record + this person's state = the point the screens see. */
+  /** The harness's point + its mastery + Learn's schedule = the point the screens see. */
   private async joinedPoints(): Promise<Point[]> {
-    const [records, state] = [await this.loadPointRecords(), await this.loadState()]
-    return records.map((record) => ({ ...record, ...EMPTY_POINT_STATE, ...state.points[record.id] }))
+    const [records, mastery, state] = [
+      await this.learner.points.list(),
+      await this.learner.state(),
+      await this.loadState(),
+    ]
+    return records.map((record) => ({
+      ...record,
+      ...EMPTY_POINT_STATE,
+      ...pick(state.points[record.id] ?? {}, SCHEDULE_KEYS),
+      mastery: mastery[record.id]?.mastery ?? 0,
+    }))
   }
 
-  all(): Promise<Point[]> {
+  async all(): Promise<Point[]> {
+    await this.init()
     return this.run(() => this.joinedPoints())
   }
 
-  get(id: string): Promise<Point | null> {
-    return this.run(async () => (await this.joinedPoints()).find((point) => point.id === id) ?? null)
+  async get(id: string): Promise<Point | null> {
+    return (await this.all()).find((point) => point.id === id) ?? null
   }
 
-  upsert(points: Point[]): Promise<{ created: number; updated: number }> {
+  /** The point itself goes to the harness; its schedule stays here. Mastery is not written. */
+  async upsert(points: Point[]): Promise<{ created: number; updated: number }> {
+    await this.init()
     return this.run(async () => {
-      const list = await this.loadPointRecords()
+      const result = await this.learner.points.upsert(points.map(toKnowledge))
       const state = await this.loadState()
-      let created = 0
-      let updated = 0
-
       for (const incoming of points) {
-        const record = toPointRecord(incoming)
-        const index = list.findIndex((point) => point.id === incoming.id)
-        if (index >= 0) {
-          list[index] = record
-          updated += 1
-        } else {
-          list.push(record)
-          created += 1
-        }
-        state.points[incoming.id] = { ...EMPTY_POINT_STATE, ...pick(incoming, POINT_STATE_KEYS) }
+        state.points[incoming.id] = pick({ ...EMPTY_POINT_STATE, ...incoming }, SCHEDULE_KEYS)
       }
-
-      await this.flushPointRecords()
       await this.flushState()
-      return { created, updated }
+      return result
     })
   }
 
-  remove(id: string): Promise<void> {
-    return this.run(async () => {
-      const list = await this.loadPointRecords()
-      this.pointRecords = list.filter((point) => point.id !== id)
+  async remove(id: string): Promise<void> {
+    await this.init()
+    await this.run(async () => {
+      await this.learner.points.remove(id)
       const state = await this.loadState()
       delete state.points[id]
-      await this.flushPointRecords()
       await this.flushState()
     })
   }
@@ -321,11 +300,13 @@ export class JsonPointStore implements PointStore {
     return records.map((record) => ({ ...record, ...EMPTY_QUESTION_STATE, ...state.questions[record.id] }))
   }
 
-  allQuestions(): Promise<Question[]> {
+  async allQuestions(): Promise<Question[]> {
+    await this.init()
     return this.run(() => this.joinedQuestions())
   }
 
-  upsertQuestions(questions: Question[]): Promise<{ created: number; updated: number }> {
+  async upsertQuestions(questions: Question[]): Promise<{ created: number; updated: number }> {
+    await this.init()
     return this.run(async () => {
       const list = await this.loadQuestionRecords()
       const state = await this.loadState()
@@ -349,8 +330,9 @@ export class JsonPointStore implements PointStore {
     })
   }
 
-  removeQuestion(id: string): Promise<void> {
-    return this.run(async () => {
+  async removeQuestion(id: string): Promise<void> {
+    await this.init()
+    await this.run(async () => {
       const list = await this.loadQuestionRecords()
       this.questionRecords = list.filter((question) => question.id !== id)
       const state = await this.loadState()
@@ -361,66 +343,53 @@ export class JsonPointStore implements PointStore {
   }
 
   allTopics(): Promise<StoredTopic[]> {
-    return this.run(async () => [...(await this.loadTopics())])
+    return this.learner.topics.list()
   }
 
   upsertTopics(topics: StoredTopic[]): Promise<{ created: number; updated: number }> {
-    return this.run(async () => {
-      const list = await this.loadTopics()
-      let created = 0
-      let updated = 0
-      for (const incoming of topics) {
-        const index = list.findIndex((topic) => topic.key === incoming.key)
-        if (index >= 0) {
-          list[index] = { ...incoming }
-          updated += 1
-        } else {
-          list.push({ ...incoming })
-          created += 1
-        }
-      }
-      this.topics = list
-      await this.port.write(TOPICS_FILE, JSON.stringify({ version: SCHEMA_VERSION, topics: list }, null, 2))
-      return { created, updated }
-    })
+    return this.learner.topics.upsert(topics)
   }
 
   removeTopic(key: string): Promise<void> {
-    return this.run(async () => {
-      const list = await this.loadTopics()
-      this.topics = list.filter((topic) => topic.key !== key)
-      await this.port.write(TOPICS_FILE, JSON.stringify({ version: SCHEMA_VERSION, topics: this.topics }, null, 2))
-    })
+    return this.learner.topics.remove(key)
   }
 
-  log(entry: ReviewLog): Promise<void> {
-    return this.run(async () => {
+  /** Append a review here and report it to the harness, which moves mastery. */
+  async log(entry: ReviewLog): Promise<void> {
+    await this.init()
+    await this.run(async () => {
       const list = await this.loadReviews()
       list.push(entry)
       await this.flushReviews()
     })
+    await this.learner.report([
+      {
+        pointId: entry.pointId,
+        score: entry.score,
+        at: entry.at,
+        ...(entry.feedback ? { detail: entry.feedback.slice(0, 200) } : {}),
+        ...(entry.questionId ? { ref: entry.questionId } : {}),
+      },
+    ])
   }
 
-  allLogs(): Promise<ReviewLog[]> {
+  async allLogs(): Promise<ReviewLog[]> {
+    await this.init()
     return this.run(async () => [...(await this.loadReviews())])
   }
 
-  history(pointId: string, limit = 20): Promise<ReviewLog[]> {
-    return this.run(async () => {
-      const list = await this.loadReviews()
-      return list
-        .filter((entry) => entry.pointId === pointId)
-        .slice(-limit)
-        .reverse()
-    })
+  async history(pointId: string, limit = 20): Promise<ReviewLog[]> {
+    return (await this.allLogs())
+      .filter((entry) => entry.pointId === pointId)
+      .slice(-limit)
+      .reverse()
   }
 
   async readSettings(): Promise<LearnSettings> {
     const raw = await this.port.read(await this.userFile(SETTINGS_FILE))
     if (!raw) return { ...DEFAULT_SETTINGS }
     try {
-      const parsed = JSON.parse(raw) as Partial<LearnSettings>
-      return { ...DEFAULT_SETTINGS, ...parsed }
+      return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<LearnSettings>) }
     } catch {
       return { ...DEFAULT_SETTINGS }
     }
@@ -431,59 +400,35 @@ export class JsonPointStore implements PointStore {
   }
 
   hasOwnProgress(): Promise<boolean> {
-    return this.run(async () => {
-      const state = await this.loadState()
-      const reviews = await this.loadReviews()
-      return (
-        reviews.length > 0 ||
-        Object.keys(state.points).length > 0 ||
-        Object.keys(state.questions).length > 0
-      )
-    })
+    return this.learner.identity.hasOwnProgress()
   }
 
-  otherLearners(): Promise<OtherLearner[]> {
-    return this.run(async () => {
-      const me = await this.me()
-      const ids = (await this.port.list(USERS_DIR)).filter((id) => id !== me.id && SAFE_ID.test(id))
-      const found: OtherLearner[] = []
-      for (const id of ids) {
-        const state = parseState(await this.port.read(await this.userFile(STATE_FILE, id)))
-        const reviews = parseReviews(await this.port.read(await this.userFile(REVIEWS_FILE, id)))
-        const points = Object.keys(state.points).length
-        if (points === 0 && reviews.length === 0 && Object.keys(state.questions).length === 0) continue
-        const profile = parseProfile(await this.port.read(await this.userFile(PROFILE_FILE, id)))
-        found.push({ id, name: profile?.name ?? id.slice(0, 8), points, reviews: reviews.length })
-      }
-      return found
-    })
+  async otherLearners(): Promise<OtherLearner[]> {
+    return (await this.learner.identity.others()).map((other) => ({
+      id: other.id,
+      name: other.name,
+      points: other.points,
+      reviews: other.evidence,
+    }))
   }
 
-  inherit(fromUserId: string): Promise<void> {
-    return this.run(async () => {
-      const me = await this.me()
-      if (fromUserId === me.id || !SAFE_ID.test(fromUserId)) throw new Error('invalid source')
-      for (const file of [STATE_FILE, REVIEWS_FILE, SETTINGS_FILE]) {
-        const raw = await this.port.read(await this.userFile(file, fromUserId))
-        if (raw !== null) await this.port.write(await this.userFile(file), raw)
-      }
-      this.state = null
-      this.reviews = null
-    })
+  async inherit(fromUserId: string): Promise<void> {
+    await this.learner.identity.inherit(fromUserId)
+    this.ready = null
+    await this.init()
   }
 
-  async isPrivate(): Promise<boolean> {
-    if (!this.options.privacy) return false
-    return this.options.privacy.ignored(`${USERS_DIR}/${(await this.me()).id}`)
+  isPrivate(): Promise<boolean> {
+    return this.learner.identity.isPrivate()
   }
 
   async setPrivate(value: boolean): Promise<void> {
-    if (!this.options.privacy) return
-    await this.options.privacy.setIgnored(`${USERS_DIR}/${(await this.me()).id}`, value)
+    await this.learner.identity.setPrivate(value)
+    await this.followPrivacy()
   }
 }
 
-function toPointRecord(point: Point): PointRecord {
+function toKnowledge(point: Point): KnowledgePoint {
   return omit(point, POINT_STATE_KEYS)
 }
 
@@ -491,46 +436,7 @@ function toQuestionRecord(question: Question): QuestionRecord {
   return omit(question, QUESTION_STATE_KEYS)
 }
 
-/**
- * Import merge: identity is the normalised name (or one of its aliases).
- *
- * Existing points keep their mastery and review history; only the descriptive
- * fields and the topic list are refreshed. That is what makes re-importing a
- * fresh export safe.
- */
-export function mergeByName(
-  existing: Point[],
-  incoming: Point[],
-): { points: Point[]; created: number; merged: number } {
-  const byKey = new Map<string, Point>()
-  for (const point of existing) {
-    byKey.set(nameKey(point.name), point)
-    for (const alias of point.aliases) byKey.set(nameKey(alias), point)
-  }
-
-  const result = [...existing]
-  let created = 0
-  let merged = 0
-
-  for (const candidate of incoming) {
-    const hit = byKey.get(nameKey(candidate.name))
-    if (!hit) {
-      const fresh = { ...candidate }
-      result.push(fresh)
-      byKey.set(nameKey(fresh.name), fresh)
-      created += 1
-      continue
-    }
-
-    hit.statement = candidate.statement
-    if (candidate.detail) hit.detail = candidate.detail
-    hit.topics = Array.from(new Set([...hit.topics, ...candidate.topics]))
-    hit.aliases = Array.from(new Set([...hit.aliases, ...candidate.aliases]))
-    merged += 1
-  }
-
-  return { points: result, created, merged }
-}
+export { mergeByName } from '../../learner/store.ts'
 
 /** The list inside `{ version, <key>: [...] }`, or a bare array (oldest format). */
 function parseRawList(raw: string | null, key: string): Record<string, unknown>[] {
@@ -574,30 +480,6 @@ function parseState(raw: string | null): StateFile {
   }
 }
 
-function parseProfile(raw: string | null): LearnUser | null {
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw) as Partial<LearnUser>
-    return typeof parsed.name === 'string' && typeof parsed.id === 'string'
-      ? { id: parsed.id, name: parsed.name }
-      : null
-  } catch {
-    return null
-  }
-}
-
-function parseTopics(raw: string | null): StoredTopic[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw) as { topics?: StoredTopic[] } | StoredTopic[]
-    const list = Array.isArray(parsed) ? parsed : parsed.topics
-    if (!Array.isArray(list)) return []
-    return list.filter((topic) => topic && typeof topic.key === 'string')
-  } catch {
-    return []
-  }
-}
-
 function parseReviews(raw: string | null): ReviewLog[] {
   if (!raw) return []
   return raw
@@ -623,4 +505,7 @@ function sanitisePoints(points: Point[]): Point[] {
     }))
 }
 
-registerStoreBackend('json', (port, options) => new JsonPointStore(port, options))
+registerStoreBackend('json', (port, options) => {
+  if (!options.learner) throw new Error('the Learn store needs the learner API')
+  return new JsonPointStore(port, options.learner, options)
+})

@@ -688,3 +688,20 @@ Chat 左侧栏和 Learn 菜单里都有"我的记忆"（同一个页面，插件
 ## 测试
 
 `npm run test:memory` 现在也跑 `scripts/learn-dream-test.mjs`：到期判断、无新内容、正常一轮、提示词内容、增量、整批撤销、重写一次、两次都不合格时不写、模型不可用、暂停。
+
+# v1.0 · Learn 成为复习插件（重新划分）
+
+知识点、主题、掌握度、身份、记忆和每日整理都移到了 harness，见 `docs/LEARNER.md`。上面 v0.7–v0.9 里描述的这些部分，现在由 harness 负责，文件在 `.nexus/learner/`。
+
+Learn 留下的：
+
+- 题库 `questions.json`（共享），以及每人的 `users/<id>/state.json`（每个知识点的排期：reviews、lastReviewedAt、dueAt、bookmarked；每道题的作答记录）、`reviews.jsonl`、`settings.json`。
+- 练习、交卷、AI 评分（Learn 自己的模型设置）、错题本、复习看板、知识点和主题的导入与编辑界面。
+
+和 harness 的往来全部经过 `api.learner`：
+
+- 界面上的 `Point` 仍是一个合并视图：知识点来自 harness，掌握度来自 harness，排期来自 Learn。
+- 编辑知识点和主题，直接写到 harness。
+- 交卷后每条复习日志都会 `report` 成证据，由 harness 更新掌握度（和练习中预览用的是同一个公式）。Learn 不写掌握度。
+- harness 有变化时（比如 Chat 里），Learn 的界面通过 `onChange` 刷新。
+- 设置页不再管理身份，改为指向 Chat 设置；Learn 菜单里的"我的记忆"去掉了，入口在 Chat 侧栏。

@@ -9,8 +9,7 @@ import { harness } from '../agent/registry.ts'
 import { useChat } from '../agent/chatState.ts'
 import type { ChatEntry, Conversation } from '../../../shared/agent.ts'
 import { ChatSettings } from './ChatSettings'
-import { PLUGINS } from '../plugins/registry'
-import { createPluginApi } from '../plugins/api'
+import { MemoryView } from './MemoryView'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -27,7 +26,7 @@ export function ChatView(): JSX.Element {
   const locale = useApp((state) => state.locale)
   const activeRel = useApp((state) => state.activeRel)
   const pages = useApp((state) => state.pages)
-  const { agents, tools, contexts } = useMemo(() => harness(), [])
+  const { agents, tools, contexts, memory } = useMemo(() => harness(), [])
   const [draft, setDraft] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
@@ -44,7 +43,16 @@ export function ChatView(): JSX.Element {
   }, [current?.entries.length])
 
   if (view === 'settings') return <ChatSettings />
-  if (view === 'memory') return <ChatMemory />
+  if (view === 'memory')
+    return (
+      <main className="main">
+        <div className="main-body plugin-body">
+          <div className="plugin-scroll">
+            <MemoryView />
+          </div>
+        </div>
+      </main>
+    )
   if (!current) return <main className="main" />
 
   const agent = agents.find((entry) => entry.id === current.agentId) ?? agents[0] ?? null
@@ -73,15 +81,20 @@ export function ChatView(): JSX.Element {
     try {
       const page = base.pageRel ? await window.api.pages.read(base.pageRel) : null
       // The agent's plugin may add context of its own (Learn: what the tutor remembers).
+      // What the harness remembers about the learner, then whatever the agent's plugin adds;
+      // together within a tenth of the budget.
+      const input = {
+        agentId: agent.id,
+        pageRel: base.pageRel,
+        userText: text,
+        maxChars: Math.floor(budget.maxContextChars * EXTRA_SHARE),
+      }
       const provider = contexts.get(agent.pluginId)
-      const extra = provider
-        ? await provider({
-            agentId: agent.id,
-            pageRel: base.pageRel,
-            userText: text,
-            maxChars: Math.floor(budget.maxContextChars * EXTRA_SHARE),
-          }).catch(() => '')
+      const remembered = await memory(input).catch(() => '')
+      const added = provider
+        ? await provider({ ...input, maxChars: Math.max(0, input.maxChars - remembered.length) }).catch(() => '')
         : ''
+      const extra = [remembered, added].filter(Boolean).join('\n\n')
       const system = buildSystem({
         skill: agent.skill,
         extra,
@@ -245,16 +258,3 @@ function flatten(pages: PageLike[], out: { relPath: string; title: string }[] = 
   return out
 }
 
-/** Chat's "Memory": the memory page of the plugin whose agents keep one (Learn). */
-function ChatMemory(): JSX.Element {
-  const plugin = PLUGINS.find((entry) => entry.MemoryView)
-  const api = useMemo(() => (plugin ? createPluginApi(plugin.id) : null), [plugin])
-  const View = plugin?.MemoryView
-  return (
-    <main className="main">
-      <div className="main-body plugin-body">
-        <div className="plugin-scroll">{View && api ? <View api={api} /> : null}</div>
-      </div>
-    </main>
-  )
-}

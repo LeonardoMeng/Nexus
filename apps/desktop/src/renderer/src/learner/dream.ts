@@ -1,5 +1,6 @@
-import type { ChatFn, ChatMessage } from '../../agent/types.ts'
-import type { Conversation, ConversationSummary } from '../../../../shared/agent.ts'
+import type { ChatFn, ChatMessage } from '../agent/types.ts'
+import type { Conversation, ConversationSummary } from '../../../shared/agent.ts'
+import type { Evidence } from './types.ts'
 import {
   LIMITS,
   MemoryStore,
@@ -10,8 +11,9 @@ import {
 } from './memory.ts'
 
 /**
- * Daily sorting ("dreaming"): once a day, fold new conversations with the
- * tutor and its unsorted notes into the memory files.
+ * Daily sorting ("dreaming"): once a day, fold new conversations, notes
+ * from the tutor and from plugins, and new review results into the memory
+ * files. It belongs to the harness and uses the harness's model.
  *
  * Only what changed since the last run is read. The model proposes whole new
  * file contents; code checks every file before anything is written, and a
@@ -40,11 +42,13 @@ export interface DreamDeps {
     list(): Promise<ConversationSummary[]>
     read(id: string): Promise<Conversation | null>
   }
-  /** Learn's own model. */
+  /** The harness's model. */
   chat: ChatFn
   points(): Promise<DreamPoint[]>
   /** Points a conversation touches (named in it, or on its page). */
   pointsInPlay(pageRel: string | null, text: string): Promise<string[]>
+  /** Observations (review scores …) recorded after `since`. */
+  evidenceSince(since: string | null): Promise<Evidence[]>
   language: 'en' | 'zh'
   now?: () => Date
 }
@@ -71,11 +75,10 @@ export function nextRunAt(state: DreamState): Date | null {
   return new Date(Date.parse(state.lastRunAt) + DREAM_INTERVAL_MS)
 }
 
-/** Tutor conversations changed since they were last sorted, oldest first. */
+/** Conversations changed since they were last sorted, oldest first. */
 async function newChats(deps: DreamDeps, state: DreamState): Promise<ConversationSummary[]> {
   const all = await deps.chats.list()
   return all
-    .filter((chat) => chat.agentId.startsWith('learn.'))
     .filter((chat) => !state.processed[chat.id] || state.processed[chat.id] < chat.updatedAt)
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
     .slice(0, RUN_LIMITS.maxChats)
@@ -101,8 +104,9 @@ function systemPrompt(language: 'en' | 'zh'): string {
   return [
     "You maintain a tutor's long-term memory about one learner. The tutor reads this memory at the",
     'start of every conversation, so it can pick up where earlier conversations left off and teach',
-    'this person better. Once a day you fold what happened in new conversations, and the notes the',
-    'tutor jotted down during them, into the memory files.',
+    'this person better. Once a day you fold what happened in new conversations, the notes jotted',
+    'down by the tutor and by review plugins, and answers missed in reviews, into the memory files.',
+    'Several misses on the same point are evidence of a sticking point.',
     '',
     'Worth keeping: what would change how the tutor teaches this person next time. Where they get',
     'stuck, misconceptions they showed, explanations or examples that finally worked, how they like',
@@ -197,7 +201,9 @@ export async function dream(deps: DreamDeps, options: { force?: boolean } = {}):
 
   const summaries = await newChats(deps, state)
   const notes: InboxEntry[] = await memory.inbox()
-  if (summaries.length === 0 && notes.length === 0) {
+  // Misses since the last run: what reviews found hard.
+  const misses = (await deps.evidenceSince(state.lastRunAt ?? null)).filter((entry) => entry.score < 3)
+  if (summaries.length === 0 && notes.length === 0 && misses.length === 0) {
     // Nothing new: an automatic check leaves no trace and tries again later;
     // a forced one says why.
     if (!options.force) return null
@@ -215,6 +221,7 @@ export async function dream(deps: DreamDeps, options: { force?: boolean } = {}):
   const byId = new Map(bank.map((point) => [point.id, point]))
   const ids: string[] = []
   for (const note of notes) if (note.pointId && byId.has(note.pointId)) ids.push(note.pointId)
+  for (const miss of misses) if (byId.has(miss.pointId)) ids.push(miss.pointId)
   for (const chat of chats) ids.push(...(await deps.pointsInPlay(chat.pageRel, transcript(chat, RUN_LIMITS.maxChatChars))))
   const inPlay = [...new Set(ids)].filter((id) => byId.has(id)).slice(0, RUN_LIMITS.maxPoints)
 
@@ -239,6 +246,14 @@ export async function dream(deps: DreamDeps, options: { force?: boolean } = {}):
     `# Notes the tutor jotted down\n${
       notes.map((note) => `- [${note.at.slice(0, 10)}] ${note.text}${note.pointId ? ` (point ${note.pointId})` : ''}`).join('\n') ||
       '(none)'
+    }`,
+  )
+  parts.push(
+    `# Missed in reviews since the last sorting (score 0–5)\n${
+      misses
+        .slice(-40)
+        .map((miss) => `- [${miss.at.slice(0, 10)}] ${miss.pointId}: ${miss.score} (${miss.source})${miss.detail ? ` ${miss.detail}` : ''}`)
+        .join('\n') || '(none)'
     }`,
   )
   parts.push('# New conversations')

@@ -13,8 +13,7 @@ import { Splitter } from './components/Splitter'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsDialog } from './components/SettingsDialog'
 import { useApp } from './store'
-import { PLUGINS } from './plugins/registry'
-import { createPluginApi } from './plugins/api'
+import { startDreaming } from './learner/dreamRunner'
 import { useT } from './i18n'
 import { applyTextPreset } from './typography'
 
@@ -89,15 +88,9 @@ export function App(): JSX.Element {
     void boot()
   }, [boot])
 
-  // Plugins' own background work (Learn: daily memory sorting), per workspace.
+  // The harness's daily memory sorting, per workspace.
   const root = useApp((state) => state.root)
-  useEffect(() => {
-    if (!root) return
-    const stops = PLUGINS.filter((plugin) => plugin.background).map((plugin) =>
-      plugin.background!(createPluginApi(plugin.id)),
-    )
-    return () => stops.forEach((stop) => stop())
-  }, [root])
+  useEffect(() => (root ? startDreaming() : undefined), [root])
 
   useEffect(() => {
     // Files changed outside the app (vim, git, Finder) → refresh tree/content.

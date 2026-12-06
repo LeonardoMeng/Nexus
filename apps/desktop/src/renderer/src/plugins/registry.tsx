@@ -1,8 +1,5 @@
 import { BookOpenIcon } from '../components/Icons'
-import { MemoryPanel } from './learn/MemoryPanel'
-import { startDreaming } from './learn/dreamRunner'
 import { LearnPlugin } from './learn/LearnPlugin'
-import { learnHarness } from './learn/harness.ts'
 import type { PluginDefinition } from './types'
 
 /**
@@ -23,12 +20,8 @@ export const PLUGINS: PluginDefinition[] = [
       { id: 'mistakes', titleKey: 'plugin.learn.mistakes', groupKey: 'plugin.learn.review' },
       { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
       { id: 'points', titleKey: 'plugin.learn.points' },
-      { id: 'memory', titleKey: 'plugin.learn.memory' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,
-    harness: learnHarness,
-    MemoryView: MemoryPanel,
-    background: startDreaming,
   },
 ]

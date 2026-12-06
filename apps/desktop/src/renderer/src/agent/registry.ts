@@ -4,6 +4,10 @@ import { createPluginApi } from '../plugins/api'
 import type { AgentTool } from './types.ts'
 import { workspaceTools } from './workspaceTools.ts'
 import { chatTools } from './chatTools.ts'
+import { learner } from '../learner/host.ts'
+import { learnerTools } from '../learner/tools.ts'
+import { memoryTools } from '../learner/memoryTools.ts'
+import { TUTOR_ID, TUTOR_SKILL, pointsInPlay } from '../learner/tutor.ts'
 
 /**
  * An agent a plugin offers in Chat: a name and a skill (its role and method).
@@ -46,22 +50,56 @@ export interface Harness {
   tools: AgentTool[]
   /** Context providers by plugin id; only used for that plugin's agents. */
   contexts: Map<string, ContextProvider>
+  /** The harness's own context for every agent: memory about the learner. */
+  memory: ContextProvider
 }
 
 let cached: Harness | null = null
 
 /**
- * Everything the harness can use: the host's own read-only tools over the
- * notes plus whatever each installed plugin contributes. Built once; plugins
- * are compiled in, so the set does not change while the app runs.
+ * Tools whose data belongs to the open workspace: the specs are fixed, each
+ * call builds the tool again so it reaches the current workspace's learner.
+ */
+function perWorkspace(build: () => AgentTool[]): AgentTool[] {
+  return build().map((spec) => ({
+    ...spec,
+    run: (input) => {
+      const tool = build().find((entry) => entry.name === spec.name)
+      if (!tool) throw new Error(`tool gone: ${spec.name}`)
+      return tool.run(input)
+    },
+  }))
+}
+
+/** The harness's own agent, always first: the learning assistant. */
+const TUTOR: AgentProfile = { id: TUTOR_ID, pluginId: 'nexus', titleKey: 'chat.tutorAgent', skill: TUTOR_SKILL }
+
+/**
+ * What the harness remembers about the learner, for every agent: the
+ * overview, the profile and the pages of the points in play.
+ */
+async function memoryContext({ pageRel, userText, maxChars }: AgentContextInput): Promise<string> {
+  const current = learner()
+  const onPage = pageRel ? await current.onPage(pageRel) : []
+  const ids = pointsInPlay(await current.knowledge.points(), new Set(onPage.map((point) => point.id)), userText)
+  return current.memory.context(ids, maxChars)
+}
+
+/**
+ * Everything the harness can use: its own tutor and tools (notes, past
+ * chats, the learner model, memory) plus whatever each installed plugin
+ * contributes. Built once; plugins are compiled in, so the set does not
+ * change while the app runs.
  */
 export function harness(): Harness {
   if (cached) return cached
   const hostApi = createPluginApi('nexus')
-  const agents: AgentProfile[] = []
+  const agents: AgentProfile[] = [TUTOR]
   const tools: AgentTool[] = [
     ...workspaceTools(hostApi.workspace),
     ...chatTools({ list: () => window.api.chats.list(), read: (id) => window.api.chats.read(id) }),
+    ...perWorkspace(() => learnerTools(learner().api('tutor'))),
+    ...perWorkspace(() => memoryTools(learner().memory)),
   ]
   const contexts = new Map<string, ContextProvider>()
   for (const plugin of PLUGINS) {
@@ -71,6 +109,6 @@ export function harness(): Harness {
     tools.push(...(contribution.tools ?? []))
     if (contribution.context) contexts.set(plugin.id, contribution.context)
   }
-  cached = { agents, tools, contexts }
+  cached = { agents, tools, contexts, memory: memoryContext }
   return cached
 }

@@ -50,6 +50,10 @@ import { dirname, join } from 'node:path'
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { readUser, renameUser } from './user'
 
+
+/** Storage id of the harness's learner area (`.nexus/learner/`); see `pluginDir`. */
+const LEARNER_AREA = 'nexus.learner'
+
 export interface Bootstrap {
   workspace: { root: string; name: string } | null
   pages: Awaited<ReturnType<typeof scanWorkspace>>
@@ -101,6 +105,13 @@ export function registerIpc(): void {
    * to a particular set of notes, so switching workspaces keeps it.
    */
   const pluginDir = async (pluginId: string): Promise<string> => {
+    // The harness's own learner data (knowledge, mastery, memory) sits beside
+    // the plugins, in `.nexus/learner/`. Its id has a dot, which no plugin id can.
+    if (pluginId === LEARNER_AREA) {
+      const dir = process.env.NL_LEARNER_ROOT ?? join(currentRoot(), '.nexus', 'learner')
+      await mkdir(dir, { recursive: true })
+      return dir
+    }
     if (!/^[a-z0-9][a-z0-9-]*$/i.test(pluginId)) throw new Error('invalid plugin id')
     // Plugin data lives inside the workspace (`.nexus/plugins/<id>`), so a
     // commit carries the learning progress along with the notes. The scan skips
