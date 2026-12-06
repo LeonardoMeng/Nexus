@@ -53,9 +53,16 @@ const api: DesktopApi = {
     restore: (relPath, id) => ipcRenderer.invoke('history:restore', relPath, id),
   },
   llm: {
-    config: () => ipcRenderer.invoke('llm:config'),
-    save: (patch) => ipcRenderer.invoke('llm:save', patch),
+    config: (scope) => ipcRenderer.invoke('llm:config', scope),
+    save: (scope, patch) => ipcRenderer.invoke('llm:save', scope, patch),
     grade: (request) => ipcRenderer.invoke('llm:grade', request),
+    chat: (request) => ipcRenderer.invoke('llm:chat', request),
+  },
+  chats: {
+    list: () => ipcRenderer.invoke('chats:list'),
+    read: (id) => ipcRenderer.invoke('chats:read', id),
+    save: (chat) => ipcRenderer.invoke('chats:save', chat),
+    remove: (id) => ipcRenderer.invoke('chats:remove', id),
   },
   git: {
     status: () => ipcRenderer.invoke('git:status'),

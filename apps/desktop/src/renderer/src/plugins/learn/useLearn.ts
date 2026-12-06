@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PluginHostApi } from '../types'
-import { createPointStore, type PointStore } from './store.ts'
-import { JsonPointStore } from './jsonStore.ts'
+import type { PointStore } from './store.ts'
+import { createLearnStore } from './storeFactory.ts'
 import type { Topic } from './topics.ts'
 import type {
   LearnSettings,
@@ -12,16 +12,6 @@ import type {
   ReviewLog,
   StoredTopic,
 } from './types.ts'
-
-/** Adapts the host data port to the store's `DataPort` contract. */
-function portFrom(api: PluginHostApi) {
-  return {
-    list: (dir?: string) => api.data.list(dir),
-    read: (file: string) => api.data.read(file),
-    write: (file: string, contents: string) => api.data.write(file, contents),
-    remove: (file: string) => api.data.remove(file),
-  }
-}
 
 export interface LearnState {
   store: PointStore
@@ -50,16 +40,7 @@ export interface LearnState {
  * topic tree derived from the workspace.
  */
 export function useLearn(api: PluginHostApi): LearnState {
-  const store = useMemo(() => {
-    JsonPointStore // keep the backend module imported for its registration side effect
-    return createPointStore('json', portFrom(api), {
-      user: () => api.user.current(),
-      privacy: {
-        ignored: (dir) => api.data.ignored(dir),
-        setIgnored: (dir, ignored) => api.data.setIgnored(dir, ignored),
-      },
-    })
-  }, [api])
+  const store = useMemo(() => createLearnStore(api), [api])
 
   const [points, setPoints] = useState<Point[]>([])
   const [questions, setQuestions] = useState<Question[]>([])

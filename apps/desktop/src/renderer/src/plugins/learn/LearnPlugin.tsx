@@ -31,13 +31,14 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
+  // Learn's own model settings (grading); independent of the harness's.
+  const [llm, setLlm] = useState<{ provider: string; model: string; hasKey: boolean; path: string } | null>(null)
+  const [llmDraft, setLlmDraft] = useState({ provider: 'deepseek', model: 'deepseek-chat', apiKey: '' })
+  const [llmSaved, setLlmSaved] = useState(false)
   const [pointDialog, setPointDialog] = useState(false)
   const [topicDialog, setTopicDialog] = useState(false)
   const [questionDialog, setQuestionDialog] = useState(false)
   const [questionImport, setQuestionImport] = useState(false)
-  const [llm, setLlm] = useState<{ provider: string; model: string; hasKey: boolean; path: string } | null>(null)
-  const [llmDraft, setLlmDraft] = useState({ provider: 'deepseek', model: 'deepseek-chat', apiKey: '' })
-  const [llmSaved, setLlmSaved] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   if (screen === 'points') {
@@ -140,7 +141,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
 
   if (screen === 'settings') {
     if (!llm) {
-      void window.api.llm.config().then((config) => {
+      void window.api.llm.config('learn').then((config) => {
         setLlm(config)
         setLlmDraft({ provider: config.provider, model: config.model, apiKey: '' })
       })
@@ -227,7 +228,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
               className="plugin-button plugin-button--primary"
               onClick={() => {
                 void window.api
-                  .llm.save({
+                  .llm.save('learn', {
                     provider: llmDraft.provider as 'deepseek',
                     model: llmDraft.model,
                     ...(llmDraft.apiKey ? { apiKey: llmDraft.apiKey } : {}),

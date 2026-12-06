@@ -24,7 +24,17 @@ import {
 } from './workspace'
 import { loadState, saveState } from './state'
 import { gitCommit, gitInit, gitPull, gitPush, gitSetRemote, gitStatus } from './git'
-import { gradeWithModel, llmConfigPath, readLlmConfig, writeLlmConfig, type LlmProvider } from './llm'
+import {
+  chatWithModel,
+  gradeWithModel,
+  llmConfigPath,
+  readLlmConfig,
+  writeLlmConfig,
+  type LlmProvider,
+  type LlmScope,
+} from './llm'
+import type { AgentBudget, ChatRequest, Conversation } from '../shared/agent'
+import { listChats, readChat, removeChat, saveChat } from './chats'
 
 /** The page this workspace was last on, falling back to the legacy global key. */
 function rememberedPage(workspace: { root: string } | null): string | null {
@@ -166,12 +176,18 @@ export function registerIpc(): void {
   ipcMain.handle('user:get', async () => readUser())
   ipcMain.handle('user:rename', async (_event, name: string) => renameUser(name))
 
-  ipcMain.handle('llm:config', async () => ({ ...(await readLlmConfig()), path: llmConfigPath() }))
+  ipcMain.handle('llm:config', async (_event, scope: LlmScope) => ({
+    ...(await readLlmConfig(scope)),
+    path: llmConfigPath(scope),
+  }))
 
   ipcMain.handle(
     'llm:save',
-    async (_event, patch: { provider?: LlmProvider; model?: string; apiKey?: string }) =>
-      writeLlmConfig(patch),
+    async (
+      _event,
+      scope: LlmScope,
+      patch: { provider?: LlmProvider; model?: string; apiKey?: string; budget?: Partial<AgentBudget> },
+    ) => writeLlmConfig(scope, patch),
   )
 
   ipcMain.handle(
@@ -179,6 +195,15 @@ export function registerIpc(): void {
     async (_event, request: { prompt: string; reference: string; answer: string }) =>
       gradeWithModel(request),
   )
+
+  ipcMain.handle('llm:chat', async (_event, request: ChatRequest) => chatWithModel(request))
+
+  ipcMain.handle('chats:list', async () => listChats(currentRoot()))
+  ipcMain.handle('chats:read', async (_event, id: string) => readChat(id))
+  ipcMain.handle('chats:save', async (_event, chat: Conversation) =>
+    saveChat({ ...chat, workspace: currentRoot() }),
+  )
+  ipcMain.handle('chats:remove', async (_event, id: string) => removeChat(id))
 
   ipcMain.handle('git:status', async () => gitStatus())
 

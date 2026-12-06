@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { DocStructure, HeadingItem, PageNode } from '@nl/core'
-import type { PageDocument } from '../../../shared/api'
+import type { PageDocument, SearchHit } from '../../../shared/api'
 import type { MessageKey } from '../../../shared/i18n'
+import type { HarnessContribution } from '../agent/registry.ts'
 
 /**
  * What a plugin may do. Everything privileged goes through the host: a plugin
@@ -15,6 +16,8 @@ export interface PluginHostApi {
     /** Headings of a page, parsed by the host. */
     outline(relPath: string): Promise<HeadingItem[]>
     structure(relPath: string): Promise<DocStructure>
+    /** Full-text search over the notes. */
+    search(query: string): Promise<SearchHit[]>
   }
   /**
    * Storage owned by this plugin, kept in the workspace
@@ -56,4 +59,9 @@ export interface PluginDefinition {
   /** Entries of the plugin's own menu inside the sidebar. */
   screens: PluginScreen[]
   View: ComponentType<{ api: PluginHostApi; screen: string }>
+  /**
+   * What the plugin gives the harness: agents offered in Chat and tools they
+   * may call. Called once with the plugin's own host API.
+   */
+  harness?: (api: PluginHostApi) => HarnessContribution
 }
