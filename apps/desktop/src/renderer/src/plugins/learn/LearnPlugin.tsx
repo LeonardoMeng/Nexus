@@ -1,16 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../store'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import type { PluginHostApi } from '../types'
 import { useLearn } from './useLearn.ts'
-import { PointsTable } from './PointsTable'
-import { TopicsPanel } from './TopicsPanel'
-import { PointDialog, QuestionDialog, QuestionImportDialog, TopicDialog } from './Dialogs'
+import { QuestionDialog, QuestionImportDialog } from './Dialogs'
 import { ReviewPanel } from './ReviewPanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { DashboardPanel } from './DashboardPanel'
-import { ImportDialog } from './ImportDialog'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
@@ -29,56 +26,17 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
+  // The harness's Topics page opens practice with a topic.
+  const pluginArgs = useApp((state) => state.pluginArgs)
+  useEffect(() => {
+    if (pluginArgs?.topic) setPracticeTopicId(pluginArgs.topic)
+  }, [pluginArgs])
   // Learn's own model settings (grading); independent of the harness's.
   const [llm, setLlm] = useState<{ provider: string; model: string; hasKey: boolean; path: string } | null>(null)
   const [llmDraft, setLlmDraft] = useState({ provider: 'deepseek', model: 'deepseek-chat', apiKey: '' })
   const [llmSaved, setLlmSaved] = useState(false)
-  const [pointDialog, setPointDialog] = useState(false)
-  const [topicDialog, setTopicDialog] = useState(false)
   const [questionDialog, setQuestionDialog] = useState(false)
   const [questionImport, setQuestionImport] = useState(false)
-  const [importOpen, setImportOpen] = useState(false)
-
-  if (screen === 'points') {
-    return (
-      <div className="plugin-page">
-        <h1>{t('plugin.learn.points')}</h1>
-        <p className="plugin-page__lead">{t('plugin.learn.pointsLead')}</p>
-        <PointsTable
-          points={points}
-          topics={topics}
-          onImport={() => setImportOpen(true)}
-          onNew={() => setPointDialog(true)}
-          onDelete={(point) => {
-            if (!window.confirm(t('plugin.learn.confirmDeletePoint', { name: point.name }))) return
-            void store.remove(point.id).then(reload)
-          }}
-        />
-        {pointDialog && (
-          <PointDialog
-            topics={storedTopics}
-            onClose={() => setPointDialog(false)}
-            onSave={async (point) => {
-              await store.upsert([point])
-              await reload()
-            }}
-          />
-        )}
-        {importOpen && (
-          <ImportDialog
-            existing={points}
-            existingTopics={storedTopics}
-            onClose={() => setImportOpen(false)}
-            onConfirm={async (nextPoints, nextTopics) => {
-              if (nextTopics.length > 0) await store.upsertTopics(nextTopics)
-              if (nextPoints.length > 0) await store.upsert(nextPoints)
-              await reload()
-            }}
-          />
-        )}
-      </div>
-    )
-  }
 
   if (screen === 'dashboard') {
     // Someone else's progress is here and you have none: offer to take it over.
@@ -94,47 +52,6 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
         </div>
       ) : null
     return <DashboardPanel points={points} topics={storedTopics} logs={logs} notice={notice} />
-  }
-
-  if (screen === 'topics') {
-    return (
-      <>
-      <TopicsPanel
-        topics={storedTopics}
-        points={points}
-        onNew={() => setTopicDialog(true)}
-        onDelete={(topic) => {
-          const name = topic.path.at(-1) ?? topic.key
-          const hasChildren = storedTopics.some((other) => other.key.startsWith(`${topic.key}/`))
-          if (hasChildren) {
-            window.alert(t('plugin.learn.hasChildren'))
-            return
-          }
-          if (!window.confirm(t('plugin.learn.confirmDeleteTopic', { name }))) return
-          void store.removeTopic(topic.key).then(reload)
-        }}
-        onPractice={(key) => {
-          setPracticeTopicId(storedTopics.find((topic) => topic.key === key)?.id ?? null)
-          setScreen('practice')
-        }}
-        onImport={async (nextPoints, nextTopics) => {
-          if (nextTopics.length > 0) await store.upsertTopics(nextTopics)
-          if (nextPoints.length > 0) await store.upsert(nextPoints)
-          await reload()
-        }}
-      />
-      {topicDialog && (
-        <TopicDialog
-          topics={storedTopics}
-          onClose={() => setTopicDialog(false)}
-          onSave={async (topic) => {
-            await store.upsertTopics([topic])
-            await reload()
-          }}
-        />
-      )}
-      </>
-    )
   }
 
   if (screen === 'settings') {

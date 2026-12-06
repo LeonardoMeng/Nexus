@@ -33,14 +33,16 @@
 - `identity.rename/others/inherit/inheritedFrom/hasOwnProgress/isPrivate/setPrivate`
 - `onChange(listener)`
 
-插件还能用 `ui.open('learner-settings' | 'memory')` 打开 harness 的页面。
+插件还能用 `ui.open('learner-settings' | 'memory' | 'points' | 'topics')` 打开 harness 的页面。
+
+插件可以在 `PluginDefinition.topicActions` 里声明主题上的按钮（Learn 声明了"练习"）。harness 的主题页给每个主题显示这些按钮，点了就用 `openPlugin(id, screen, { topic: <主题 id> })` 打开插件的那一屏，插件从 `useApp().pluginArgs` 读到主题。
 
 ## harness 自己的部分
 
 - 导师（`nexus.tutor`）是 Chat 的默认 agent；工具 `find_points`、`learner_state`、`weak_points`、`recall`、`search_memory`、`remember`、`search_chats`。
 - 每个 agent 的系统提示都带上记忆（总览、画像、相关知识点页），和插件自己的上下文合计不超过预算的 10%。
 - 每日整理用 harness 的模型（Chat 设置），读所有对话、inbox（含插件的笔记）和上次以来复习中答错的证据。
-- Chat 侧栏："我的记忆"；Chat 设置：模型、预算，以及学习者（名字、id、不提交我的记录、继承）。
+- Chat 侧栏："我的记忆"、"知识点"、"主题"（`knowledge/`：表格、主题树、导入、新建对话框；掌握度一列来自证据，旁边是证据条数和最近一次）；Chat 设置：模型、预算，以及学习者（名字、id、不提交我的记录、继承）。
 
 ## 身份、隐私、继承
 

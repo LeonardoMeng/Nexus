@@ -1,10 +1,17 @@
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { useT } from '../../i18n'
-import { PlusIcon } from '../../components/Icons'
+import { useT } from '../i18n'
+import { PlusIcon } from '../components/Icons'
 import { ImportDialog } from './ImportDialog'
-import { compareSiblings } from './topics.ts'
-import type { Point, StoredTopic } from './types.ts'
+import { compareSiblings } from '../learner/topics.ts'
+import type { KnowledgePoint, StoredTopic } from '../learner/types.ts'
+
+/** Something a plugin offers on a topic (Learn: practise it). */
+export interface TopicAction {
+  id: string
+  label: string
+  run: (topic: StoredTopic) => void
+}
 
 interface Node {
   topic: StoredTopic
@@ -33,21 +40,21 @@ function toTree(topics: StoredTopic[]): Node[] {
 }
 
 /**
- * Topics: one page, two views. The tree is read-only — it exists to look at the
- * structure and start practice; editing happens in the table.
+ * Topics: one page, two views. The tree is read-only — it shows the structure
+ * and what plugins offer on each topic; editing happens in the table.
  */
 export function TopicsPanel({
   topics,
   points,
-  onPractice,
+  actions,
   onImport,
   onNew,
   onDelete,
 }: {
   topics: StoredTopic[]
-  points: Point[]
-  onPractice: (topicKey: string) => void
-  onImport: (points: Point[], topics: StoredTopic[]) => Promise<void>
+  points: KnowledgePoint[]
+  actions: TopicAction[]
+  onImport: (points: KnowledgePoint[], topics: StoredTopic[]) => Promise<void>
   onNew: () => void
   onDelete: (topic: StoredTopic) => void
 }): JSX.Element {
@@ -113,13 +120,16 @@ export function TopicsPanel({
       <div className="topicrow" style={{ paddingLeft: 8 + depth * 16 }}>
         <span className="topicrow__title">{node.topic.path.at(-1)}</span>
         <span className="topicrow__count">{countByTopic.get(node.topic.id) ?? 0}</span>
-        <button
-          type="button"
-          className="topicrow__action"
-          onClick={() => onPractice(node.topic.key)}
-        >
-          {t('plugin.learn.practice')}
-        </button>
+        {actions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            className="topicrow__action"
+            onClick={() => action.run(node.topic)}
+          >
+            {action.label}
+          </button>
+        ))}
       </div>
       {node.children.map((child) => renderNode(child, depth + 1))}
     </div>
@@ -127,15 +137,15 @@ export function TopicsPanel({
 
   return (
     <div className="plugin-page">
-      <h1>{t('plugin.learn.topicsMenu')}</h1>
-      <p className="plugin-page__lead">{t('plugin.learn.topicsViewLead')}</p>
+      <h1>{t('knowledge.topics')}</h1>
+      <p className="plugin-page__lead">{t('knowledge.topicsViewLead')}</p>
 
       <div className="plugin-toolbar">
         <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
-          <PlusIcon size={13} /> {t('plugin.learn.newTopic')}
+          <PlusIcon size={13} /> {t('knowledge.newTopic')}
         </button>
         <button type="button" className="plugin-button" onClick={() => setImportOpen(true)}>
-          {t('plugin.learn.importButton')}
+          {t('knowledge.importButton')}
         </button>
         <div className="segmented">
           {(['tree', 'table'] as const).map((mode) => (
@@ -145,15 +155,15 @@ export function TopicsPanel({
               className={`segmented__item${view === mode ? ' is-active' : ''}`}
               onClick={() => setView(mode)}
             >
-              {t(mode === 'tree' ? 'plugin.learn.viewTree' : 'plugin.learn.viewTable')}
+              {t(mode === 'tree' ? 'knowledge.viewTree' : 'knowledge.viewTable')}
             </button>
           ))}
         </div>
-        <span className="plugin-count">{t('plugin.learn.topicCount', { n: topics.length })}</span>
+        <span className="plugin-count">{t('knowledge.topicCount', { n: topics.length })}</span>
       </div>
 
       {topics.length === 0 ? (
-        <p className="plugin-page__meta">{t('plugin.learn.topicsEmpty')}</p>
+        <p className="plugin-page__meta">{t('knowledge.topicsEmpty')}</p>
       ) : view === 'tree' ? (
         <div className="topictree">{tree.map((node) => renderNode(node, 0))}</div>
       ) : (
@@ -161,11 +171,11 @@ export function TopicsPanel({
           <table className="ptable__table">
             <thead>
               <tr>
-                {header('title', t('plugin.learn.colTitle'))}
-                {header('parent', t('plugin.learn.colParent'))}
-                {header('order', t('plugin.learn.colOrder'))}
-                {header('level', t('plugin.learn.colLevel'))}
-                {header('points', t('plugin.learn.colPoints'))}
+                {header('title', t('knowledge.colTitle'))}
+                {header('parent', t('knowledge.colParent'))}
+                {header('order', t('knowledge.colOrder'))}
+                {header('level', t('knowledge.colLevel'))}
+                {header('points', t('knowledge.colPoints'))}
                 <th aria-label="actions" />
               </tr>
             </thead>
@@ -181,11 +191,11 @@ export function TopicsPanel({
                       <button
                         type="button"
                         className="rowaction"
-                        aria-label={t('plugin.learn.delete')}
+                        aria-label={t('knowledge.delete')}
                         title={
                           hasChildren(topic)
-                            ? t('plugin.learn.hasChildren')
-                            : t('plugin.learn.delete')
+                            ? t('knowledge.hasChildren')
+                            : t('knowledge.delete')
                         }
                         disabled={hasChildren(topic)}
                         onClick={() => onDelete(topic)}

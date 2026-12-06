@@ -1,5 +1,8 @@
 import type { HeadingItem } from '@nl/core'
 import type { Point, StoredTopic } from './types.ts'
+import { slugifyPath } from '../../learner/topics.ts'
+
+export { compareSiblings, slugifyPath } from '../../learner/topics.ts'
 
 /**
  * Topics come from the notes, never from the plugin.
@@ -25,18 +28,6 @@ export interface TopicSource {
   headings: HeadingItem[]
 }
 
-export function slugifyPath(parts: string[]): string {
-  return parts
-    .map((part) =>
-      part
-        .trim()
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, '-')
-        .replace(/^-+|-+$/g, ''),
-    )
-    .filter(Boolean)
-    .join('/')
-}
 
 /**
  * Build the topic list from every page's headings.
@@ -156,16 +147,4 @@ export function retargetPoints(points: Point[], changes: { topic: Topic; previou
   })
 
   return { points: next, touched }
-}
-
-
-/**
- * Sort siblings: explicit `order` first, then the path so the result is stable.
- * Only siblings are compared — callers sort each level separately.
- */
-export function compareSiblings(a: StoredTopic, b: StoredTopic): number {
-  const left = a.order ?? Number.MAX_SAFE_INTEGER
-  const right = b.order ?? Number.MAX_SAFE_INTEGER
-  if (left !== right) return left - right
-  return a.key.localeCompare(b.key)
 }

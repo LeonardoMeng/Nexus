@@ -49,8 +49,8 @@ export interface PluginHostApi {
   learner: LearnerApi
   ui: {
     notify(message: string): void
-    /** Open a harness page: the learner's records (Chat → Settings) or My memory. */
-    open(target: 'learner-settings' | 'memory'): void
+    /** Open a harness page: the learner's records (Chat → Settings), My memory, knowledge points or topics. */
+    open(target: 'learner-settings' | 'memory' | 'points' | 'topics'): void
   }
 }
 
@@ -70,6 +70,11 @@ export interface PluginDefinition {
   /** Entries of the plugin's own menu inside the sidebar. */
   screens: PluginScreen[]
   View: ComponentType<{ api: PluginHostApi; screen: string }>
+  /**
+   * Buttons the plugin adds to each topic on the harness's Topics page. Each
+   * opens `screen` with `pluginArgs` set to `{ topic: <topic id> }`.
+   */
+  topicActions?: { id: string; labelKey: MessageKey; screen: string }[]
   /**
    * What the plugin gives the harness: agents offered in Chat and tools they
    * may call. Called once with the plugin's own host API.

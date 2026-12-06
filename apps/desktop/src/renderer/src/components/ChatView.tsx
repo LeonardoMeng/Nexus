@@ -10,6 +10,7 @@ import { useChat } from '../agent/chatState.ts'
 import type { ChatEntry, Conversation } from '../../../shared/agent.ts'
 import { ChatSettings } from './ChatSettings'
 import { MemoryView } from './MemoryView'
+import { KnowledgeView } from '../knowledge/KnowledgeView'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -43,12 +44,12 @@ export function ChatView(): JSX.Element {
   }, [current?.entries.length])
 
   if (view === 'settings') return <ChatSettings />
-  if (view === 'memory')
+  if (view === 'memory' || view === 'points' || view === 'topics')
     return (
       <main className="main">
         <div className="main-body plugin-body">
           <div className="plugin-scroll">
-            <MemoryView />
+            {view === 'memory' ? <MemoryView /> : <KnowledgeView page={view} />}
           </div>
         </div>
       </main>

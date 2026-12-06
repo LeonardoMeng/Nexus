@@ -232,6 +232,8 @@ interface AppState {
   /** Active plugin in the main area (null = the page editor). */
   activePlugin: string | null
   pluginScreen: string
+  /** What the screen was opened with (a harness page passing a topic to practise). */
+  pluginArgs: Record<string, string> | null
   textPreset: TextPresetId
   locale: Locale
   dragging: string | null
@@ -274,7 +276,7 @@ interface AppState {
   gitCommit: (message: string, paths: string[]) => Promise<{ ok: boolean; message: string }>
   gitPull: () => Promise<{ ok: boolean; message: string }>
   gitPush: () => Promise<{ ok: boolean; message: string }>
-  openPlugin: (id: string, screen?: string) => void
+  openPlugin: (id: string, screen?: string, args?: Record<string, string>) => void
   closePlugin: () => void
   setPluginScreen: (screen: string) => void
   setTextPreset: (preset: TextPresetId) => void
@@ -382,6 +384,7 @@ export const useApp = create<AppState>((set, get) => ({
   git: null,
   activePlugin: null,
   pluginScreen: 'review',
+  pluginArgs: null,
   textPreset: resolveInitialPreset(),
   locale: initialLocale(),
   dragging: null,
@@ -719,12 +722,12 @@ export const useApp = create<AppState>((set, get) => ({
 
   setNavSection: (section) => set({ navSection: section, activePlugin: null }),
 
-  openPlugin: (id, screen) =>
-    set((state) => ({ activePlugin: id, pluginScreen: screen ?? state.pluginScreen })),
+  openPlugin: (id, screen, args) =>
+    set((state) => ({ activePlugin: id, pluginScreen: screen ?? state.pluginScreen, pluginArgs: args ?? null })),
 
   closePlugin: () => set({ activePlugin: null }),
 
-  setPluginScreen: (screen) => set({ pluginScreen: screen }),
+  setPluginScreen: (screen) => set({ pluginScreen: screen, pluginArgs: null }),
 
   setLocale: (locale) => {
     try {
