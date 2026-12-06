@@ -196,7 +196,9 @@ export function registerIpc(): void {
       gradeWithModel(request),
   )
 
-  ipcMain.handle('llm:chat', async (_event, request: ChatRequest) => chatWithModel(request))
+  ipcMain.handle('llm:chat', async (_event, request: ChatRequest, scope?: LlmScope) =>
+    chatWithModel(request, scope === 'learn' ? 'learn' : 'agent'),
+  )
 
   ipcMain.handle('chats:list', async () => listChats(currentRoot()))
   ipcMain.handle('chats:read', async (_event, id: string) => readChat(id))

@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { DocStructure, HeadingItem, PageNode } from '@nl/core'
 import type { PageDocument, SearchHit } from '../../../shared/api'
+import type { ChatReply, ChatRequest, Conversation, ConversationSummary } from '../../../shared/agent.ts'
 import type { MessageKey } from '../../../shared/i18n'
 import type { HarnessContribution } from '../agent/registry.ts'
 
@@ -40,6 +41,18 @@ export interface PluginHostApi {
     current(): Promise<{ id: string; name: string }>
     rename(name: string): Promise<{ id: string; name: string }>
   }
+  /** Past conversations in this workspace, read-only (they stay on this machine). */
+  chats: {
+    list(): Promise<ConversationSummary[]>
+    read(id: string): Promise<Conversation | null>
+  }
+  /**
+   * The plugin's own model (its own settings, not the harness's), for work it
+   * does outside a conversation. The key never leaves the main process.
+   */
+  model: {
+    chat(request: ChatRequest): Promise<ChatReply>
+  }
   ui: { notify(message: string): void }
 }
 
@@ -69,4 +82,10 @@ export interface PluginDefinition {
    * Chat's "Memory" entry. Rendered with the plugin's own host API.
    */
   MemoryView?: ComponentType<{ api: PluginHostApi }>
+  /**
+   * Work the plugin does on its own while a workspace is open (Learn: the
+   * daily memory sorting). Called when a workspace opens; the returned
+   * function is called when it closes.
+   */
+  background?: (api: PluginHostApi) => () => void
 }

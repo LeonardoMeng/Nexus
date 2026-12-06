@@ -4061,3 +4061,11 @@ body.is-resizing {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+.memory__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nb-font-ui);
+  color: var(--nb-color-text);
+}

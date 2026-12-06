@@ -4,7 +4,9 @@ import { useApp } from '../../store'
 import { useT } from '../../i18n'
 import { formatDateTime } from '../../../../shared/i18n'
 import type { PluginHostApi } from '../types'
-import { pointTemplate, type ChangeEntry, type InboxEntry, type MemoryKind, type PointPage } from './memory.ts'
+import { pointTemplate, type ChangeEntry, type DreamState, type InboxEntry, type MemoryKind, type PointPage } from './memory.ts'
+import { nextRunAt } from './dream.ts'
+import { isDreaming, runDream } from './dreamRunner.ts'
 import { createLearnStore, createMemoryStore } from './storeFactory.ts'
 import type { Point } from './types.ts'
 
@@ -24,6 +26,8 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
   const [pages, setPages] = useState<PointPage[]>([])
   const [inbox, setInbox] = useState<InboxEntry[]>([])
   const [changes, setChanges] = useState<ChangeEntry[]>([])
+  const [dreamState, setDreamState] = useState<DreamState | null>(null)
+  const [dreaming, setDreaming] = useState(isDreaming())
   const [selected, setSelected] = useState<Selection>({ kind: 'overview' })
   const [text, setText] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -43,6 +47,7 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
     setPages(await memory.points())
     setInbox((await memory.inbox()).reverse())
     setChanges(await memory.changelog(50))
+    setDreamState(await memory.dreamState())
   }, [memory])
 
   useEffect(() => {
@@ -91,6 +96,30 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
     setNewPoint('')
     await reload()
     setSelected({ kind: 'point', pointId: point.id })
+  }
+
+  const sortNow = async (): Promise<void> => {
+    setDreaming(true)
+    try {
+      await runDream(api, true)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDreaming(false)
+      await reload()
+    }
+  }
+
+  const setPaused = async (paused: boolean): Promise<void> => {
+    await memory.saveDreamState({ ...(await memory.dreamState()), paused })
+    await reload()
+  }
+
+  const undoBatch = async (batch: string): Promise<void> => {
+    if (!window.confirm(t('plugin.learn.memoryConfirmUndoBatch'))) return
+    // Newest first, so each file ends up as it was before the run.
+    for (const change of changes.filter((entry) => entry.batch === batch)) await memory.undo(change)
+    await reload()
   }
 
   const removePage = async (): Promise<void> => {
@@ -201,6 +230,30 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
       </div>
 
       <section className="memory__section">
+        <h2 className="plugin-subtitle">{t('plugin.learn.dream')}</h2>
+        <p className="plugin-page__meta">{t('plugin.learn.dreamLead')}</p>
+        <DreamStatus state={dreamState} locale={locale} />
+        <div className="memory__toolbar">
+          <button
+            type="button"
+            className="plugin-button plugin-button--primary"
+            disabled={dreaming}
+            onClick={() => void sortNow()}
+          >
+            {dreaming ? t('plugin.learn.dreamRunning') : t('plugin.learn.dreamNow')}
+          </button>
+          <label className="memory__check">
+            <input
+              type="checkbox"
+              checked={dreamState?.paused ?? false}
+              onChange={(event) => void setPaused(event.target.checked)}
+            />
+            {t('plugin.learn.dreamPause')}
+          </label>
+        </div>
+      </section>
+
+      <section className="memory__section">
         <h2 className="plugin-subtitle">{t('plugin.learn.memoryInbox')}</h2>
         <p className="plugin-page__meta">{t('plugin.learn.memoryInboxLead')}</p>
         {inbox.length === 0 ? (
@@ -259,6 +312,11 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                 >
                   {t('plugin.learn.memoryUndo')}
                 </button>
+                {change.batch && (
+                  <button type="button" className="plugin-button" onClick={() => void undoBatch(change.batch as string)}>
+                    {t('plugin.learn.memoryUndoBatch')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -269,3 +327,39 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
 }
 
 
+
+/** Last run, its result, and when the next one is due. */
+function DreamStatus({ state, locale }: { state: DreamState | null; locale: 'en' | 'zh' }): JSX.Element {
+  const t = useT()
+  const last = state?.runs.at(-1)
+  const next = state ? nextRunAt(state) : null
+  const result = !last
+    ? t('plugin.learn.dreamNever')
+    : last.result === 'ok'
+      ? t('plugin.learn.dreamOk', { chats: last.chats, notes: last.notes, changes: last.changes })
+      : last.result === 'skipped'
+        ? t('plugin.learn.dreamSkipped', { reason: last.reason ?? '' })
+        : t('plugin.learn.dreamFailed', { reason: last.reason ?? '' })
+  return (
+    <ul className="memory__rows">
+      <li>
+        <span className="memory__when">{t('plugin.learn.dreamLast')}</span>
+        <span className="memory__what">
+          {last ? `${formatDateTime(locale, Date.parse(last.at))} · ` : ''}
+          {result}
+          {last && last.chars > 0 ? ` · ${t('plugin.learn.dreamChars', { n: last.chars })}` : ''}
+        </span>
+      </li>
+      <li>
+        <span className="memory__when">{t('plugin.learn.dreamNext')}</span>
+        <span className="memory__what">
+          {state?.paused
+            ? t('plugin.learn.dreamPaused')
+            : next && next.getTime() > Date.now()
+              ? formatDateTime(locale, next.getTime())
+              : t('plugin.learn.dreamSoon')}
+        </span>
+      </li>
+    </ul>
+  )
+}

@@ -23,6 +23,14 @@ export function createPluginApi(pluginId: string): PluginHostApi {
       current: () => window.api.user.get(),
       rename: (name) => window.api.user.rename(name),
     },
+    chats: {
+      list: () => window.api.chats.list(),
+      read: (id) => window.api.chats.read(id),
+    },
+    model: {
+      // Only Learn has model settings of its own so far; others use the harness's.
+      chat: (request) => window.api.llm.chat(request, pluginId === 'learn' ? 'learn' : 'agent'),
+    },
     ui: {
       notify: (message) => console.info(`[${pluginId}]`, message),
     },

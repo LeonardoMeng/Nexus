@@ -22,7 +22,7 @@
     "test:learn": "npm run test:scoring && node --experimental-strip-types scripts/learn-store-test.mjs && node --experimental-strip-types scripts/learn-topics-test.mjs && node --experimental-strip-types scripts/learn-review-test.mjs",
     "seed": "node scripts/seed-fixture.mjs",
     "test:agent": "node --experimental-strip-types scripts/agent-loop-test.mjs",
-    "test:memory": "node --experimental-strip-types scripts/learn-memory-test.mjs"
+    "test:memory": "node --experimental-strip-types scripts/learn-memory-test.mjs && node --experimental-strip-types scripts/learn-dream-test.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.1"

@@ -56,7 +56,7 @@ const api: DesktopApi = {
     config: (scope) => ipcRenderer.invoke('llm:config', scope),
     save: (scope, patch) => ipcRenderer.invoke('llm:save', scope, patch),
     grade: (request) => ipcRenderer.invoke('llm:grade', request),
-    chat: (request) => ipcRenderer.invoke('llm:chat', request),
+    chat: (request, scope) => ipcRenderer.invoke('llm:chat', request, scope),
   },
   chats: {
     list: () => ipcRenderer.invoke('chats:list'),
