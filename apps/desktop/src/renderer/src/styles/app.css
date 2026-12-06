@@ -4474,3 +4474,50 @@ button.chatstart__note:hover {
 .chatview__replay:hover:not(:disabled) {
   color: var(--nb-color-text);
 }
+
+/* A marked answer, scoring point by scoring point. */
+.rubric {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rubric__item {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.rubric__mark {
+  flex: none;
+  width: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.rubric__item.is-yes .rubric__mark {
+  color: var(--nb-color-accent);
+}
+
+.rubric__item.is-partial .rubric__mark {
+  color: var(--nb-color-text-muted);
+}
+
+.rubric__item.is-no .rubric__mark,
+.rubric__missing {
+  color: var(--nb-color-danger);
+}
+
+.rubric__quote {
+  display: block;
+  color: var(--nb-color-text-faint);
+  font-style: italic;
+}
+
+.report__points {
+  margin: 4px 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}

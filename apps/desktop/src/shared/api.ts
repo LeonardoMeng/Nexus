@@ -131,11 +131,14 @@ export interface DesktopApi {
       prompt: string
       reference: string
       answer: string
+      rubric?: { id: string; text: string }[]
     }): Promise<{
       score: number | null
       feedback: string
       revisedReference: string | null
       grader: 'ai' | 'local'
+      /** Verdicts per rubric item; the score is then computed by the caller. */
+      items?: { id: string; verdict: string; quote?: string }[]
       error?: string
     }>
     /**

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
 import { gradeAnswer, type Grade } from './grade.ts'
+import { asVerdict, localVerdict, scoreRubric, type ItemResult } from './rubric.ts'
 import { applyAnswer } from './session.ts'
 import { pickQuestionQueue } from './questions.ts'
 import type { Point, Question, ReviewLog, StoredTopic } from './types.ts'
@@ -13,8 +14,12 @@ interface Marked {
   point: Point
   answer: string
   grade: Grade
-  /** Every bound point, already scored. */
+  /** Every bound point, already scored (each with its own score when the rubric says). */
   next: Point[]
+  /** Score per bound point. */
+  byPoint: Record<string, number>
+  /** Rubric items as judged, when the question has a rubric. */
+  items: ItemResult[] | null
   /** Who produced the score. */
   grader: 'ai' | 'local'
   /** A better reference answer proposed by the model, if any. */
@@ -44,7 +49,13 @@ export function ReviewPanel({
   limit: number
   /** Asked first (see pickQuestionQueue). */
   weak: WeakPoint[]
-  onFinished: (updatedPoints: Point[], updatedQuestions: Question[], logs: ReviewLog[]) => Promise<void>
+  onFinished: (
+    updatedPoints: Point[],
+    updatedQuestions: Question[],
+    logs: ReviewLog[],
+    /** Scoring points the learner missed, for the harness's memory. */
+    missed: { pointId: string; text: string }[],
+  ) => Promise<void>
   /** Persist an adopted suggestion (the question with a new reference). */
   onAdopt: (question: Question) => Promise<void>
 }): JSX.Element {
@@ -95,16 +106,43 @@ export function ReviewPanel({
       if (bound.length === 0) return null
       const answer = answers[question.id] ?? ''
 
+      const rubric = question.rubric?.length ? question.rubric : null
+      const ids = bound.map((point) => point.id)
       let grade = gradeAnswer(answer, question.reference)
       let grader: 'ai' | 'local' = 'local'
       let suggestion: string | null = null
+      // Without a model the rubric is judged by wording; the model replaces the verdicts below.
+      let judged = rubric
+        ? scoreRubric(
+            rubric,
+            Object.fromEntries(rubric.map((item) => [item.id, { verdict: localVerdict(answer, item) }])),
+            answer,
+            ids,
+          )
+        : null
+      if (judged) grade = { ...grade, score: judged.score }
       try {
         const result = await window.api.llm.grade({
           prompt: question.prompt,
           reference: question.reference,
           answer,
+          ...(rubric ? { rubric: rubric.map(({ id, text }) => ({ id, text })) } : {}),
         })
-        if (result.score !== null) {
+        if (rubric && result.score !== null && result.items) {
+          judged = scoreRubric(
+            rubric,
+            Object.fromEntries(
+              result.items.map((item) => [item.id, { verdict: asVerdict(item.verdict), quote: item.quote }]),
+            ),
+            answer,
+            ids,
+          )
+          grade = { score: judged.score, coverage: grade.coverage, missing: [], feedback: result.feedback || grade.feedback }
+          grader = 'ai'
+          if (result.revisedReference && result.revisedReference !== question.reference) {
+            suggestion = result.revisedReference
+          }
+        } else if (!rubric && result.score !== null) {
           grade = {
             score: result.score,
             coverage: grade.coverage,
@@ -121,12 +159,15 @@ export function ReviewPanel({
         // Keep the local grade; the report labels it.
       }
 
+      const byPoint = judged?.byPoint ?? Object.fromEntries(ids.map((id) => [id, grade.score]))
       return {
         question,
         point: bound[0],
         answer,
         grade,
-        next: bound.map((point) => applyAnswer(point, grade.score)),
+        next: bound.map((point) => applyAnswer(point, byPoint[point.id] ?? grade.score)),
+        byPoint,
+        items: judged?.items ?? null,
         grader,
         suggestion,
       }
@@ -152,15 +193,30 @@ export function ReviewPanel({
       wrongCount: item.question.wrongCount + (item.grade.score < 3 ? 1 : 0),
       bookmarked: bookmarks[item.question.id] ?? item.question.bookmarked,
     }))
-    const logs: ReviewLog[] = marked.map((item) => ({
-      pointId: item.point.id,
-      questionId: item.question.id,
-      at: new Date().toISOString(),
-      score: item.grade.score,
-      masteryAfter: item.next[0]?.mastery ?? 0,
-      feedback: item.grade.feedback,
-    }))
-    await onFinished(updatedPoints, updatedQuestions, logs)
+    // One log, and so one piece of evidence, per point the question tests, with that point's score.
+    const at = new Date().toISOString()
+    const logs: ReviewLog[] = marked.flatMap((item) =>
+      item.next.map((point) => ({
+        pointId: point.id,
+        questionId: item.question.id,
+        at,
+        score: item.byPoint[point.id] ?? item.grade.score,
+        masteryAfter: point.mastery,
+        feedback: item.grade.feedback,
+        grader: item.grader,
+      })),
+    )
+    const missed = marked.flatMap((item) =>
+      (item.items ?? [])
+        .filter((result) => result.verdict === 'no')
+        .flatMap((result) =>
+          (result.pointId ? [result.pointId] : item.next.map((point) => point.id)).map((pointId) => ({
+            pointId,
+            text: `Review: missed "${result.text}" when answering "${item.question.prompt}".`,
+          })),
+        ),
+    )
+    await onFinished(updatedPoints, updatedQuestions, logs, missed)
     setSaving(false)
     setPhase('start')
   }
@@ -218,6 +274,32 @@ export function ReviewPanel({
                 <span className="report__score">{item.grade.score} / 5</span>
               </div>
               <p className="report__answer">{item.answer || '—'}</p>
+              {item.items && (
+                <ul className="rubric">
+                  {item.items.map((result) => (
+                    <li key={result.id} className={`rubric__item is-${result.verdict}`}>
+                      <span className="rubric__mark">
+                        {result.verdict === 'yes' ? '✓' : result.verdict === 'partial' ? '½' : '✗'}
+                      </span>
+                      <span className="rubric__text">
+                        {result.text}
+                        {result.missingTerms.length > 0 && (
+                          <span className="rubric__missing">
+                            {' '}
+                            {t('plugin.learn.rubricMissing', { terms: result.missingTerms.join(', ') })}
+                          </span>
+                        )}
+                        {result.quote && <span className="rubric__quote">“{result.quote}”</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {item.next.length > 1 && (
+                <p className="report__points">
+                  {item.next.map((point) => `${point.name} ${item.byPoint[point.id] ?? item.grade.score}/5`).join(' · ')}
+                </p>
+              )}
               <p className="report__feedback">{item.grade.feedback}</p>
               <p className="report__reference">
                 {t('plugin.learn.reference')}: {item.question.reference}

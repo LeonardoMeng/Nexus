@@ -146,6 +146,8 @@ export interface GradingRequest {
   prompt: string
   reference: string
   answer: string
+  /** Scoring points; when given the model judges each one and the caller computes the score. */
+  rubric?: { id: string; text: string }[]
 }
 
 export interface GradingResult {
@@ -154,8 +156,21 @@ export interface GradingResult {
   feedback: string
   revisedReference: string | null
   grader: 'ai' | 'local'
+  /** One verdict per rubric item (only when a rubric was sent). */
+  items?: { id: string; verdict: string; quote?: string }[]
   error?: string
 }
+
+const RUBRIC_PROMPT = [
+  'You mark a learner answer item by item against scoring points, like an examiner.',
+  'Reply with JSON only, no prose, no code fences:',
+  '{"items": [{"id": "<scoring point id>", "verdict": "yes" | "partial" | "no", "quote": "the learner\'s words it rests on, or empty"}],',
+  '"feedback": "one short sentence on what to fix", "revisedReference": string|null}',
+  'One entry per scoring point, in order. Judge meaning, not wording: a correct paraphrase or another',
+  'language is "yes". "partial" = the idea is there but incomplete or imprecise. "no" = missing or wrong.',
+  'Quote only words that are in the answer. Do not give an overall score.',
+  'revisedReference: only when the reference is missing something the answer revealed, otherwise null.',
+].join(' ')
 
 const SYSTEM_PROMPT = [
   'You grade a learner answer against a reference answer for a spaced-repetition app.',
@@ -170,6 +185,9 @@ function userPrompt(request: GradingRequest): string {
   return [
     `Question: ${request.prompt}`,
     `Reference answer: ${request.reference}`,
+    ...(request.rubric?.length
+      ? ['Scoring points:', ...request.rubric.map((item) => `- [${item.id}] ${item.text}`)]
+      : []),
     `Learner answer: ${request.answer || '(left blank)'}`,
   ].join('\n')
 }
@@ -195,7 +213,7 @@ async function callProvider(
         },
         body: JSON.stringify({
           model,
-          max_tokens: 400,
+          max_tokens: 800,
           system,
           messages: [{ role: 'user', content: user }],
         }),
@@ -233,7 +251,7 @@ async function callProvider(
       body: JSON.stringify({
         model,
         temperature: 0,
-        max_tokens: 400,
+        max_tokens: 800,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -249,7 +267,12 @@ async function callProvider(
 }
 
 /** Extract the first JSON object from a model reply (it sometimes adds prose). */
-function parseReply(text: string): { score?: number; feedback?: string; revisedReference?: string | null } {
+function parseReply(text: string): {
+  score?: number
+  feedback?: string
+  revisedReference?: string | null
+  items?: unknown
+} {
   const start = text.indexOf('{')
   const end = text.lastIndexOf('}')
   if (start === -1 || end === -1) return {}
@@ -258,6 +281,7 @@ function parseReply(text: string): { score?: number; feedback?: string; revisedR
       score?: number
       feedback?: string
       revisedReference?: string | null
+      items?: unknown
     }
   } catch {
     return {}
@@ -281,12 +305,41 @@ export async function gradeWithModel(request: GradingRequest): Promise<GradingRe
   }
 
   try {
-    const reply = await callProvider(provider, model, apiKey, SYSTEM_PROMPT, userPrompt(request))
+    const byRubric = (request.rubric?.length ?? 0) > 0
+    const reply = await callProvider(
+      provider,
+      model,
+      apiKey,
+      byRubric ? RUBRIC_PROMPT : SYSTEM_PROMPT,
+      userPrompt(request),
+    )
     const parsed = parseReply(reply)
-    const score = typeof parsed.score === 'number' ? Math.max(0, Math.min(5, Math.round(parsed.score))) : null
+    const items = Array.isArray(parsed.items)
+      ? parsed.items.flatMap((entry) => {
+          const item = entry as { id?: unknown; verdict?: unknown; quote?: unknown }
+          return typeof item?.id === 'string'
+            ? [
+                {
+                  id: item.id,
+                  verdict: typeof item.verdict === 'string' ? item.verdict : 'no',
+                  ...(typeof item.quote === 'string' && item.quote ? { quote: item.quote } : {}),
+                },
+              ]
+            : []
+        })
+      : []
+    // With a rubric the caller computes the score from the items; 0 here only marks success.
+    const score = byRubric
+      ? items.length > 0
+        ? 0
+        : null
+      : typeof parsed.score === 'number'
+        ? Math.max(0, Math.min(5, Math.round(parsed.score)))
+        : null
     if (score === null) throw new Error('unparseable reply')
     return {
       score,
+      ...(byRubric ? { items } : {}),
       feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '',
       revisedReference:
         typeof parsed.revisedReference === 'string' && parsed.revisedReference.trim().length > 0

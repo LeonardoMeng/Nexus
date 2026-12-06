@@ -339,6 +339,7 @@ export const zh = {
   'plugin.learn.previous': '上一题',
   'plugin.learn.answered': '已答 {n}/{total}',
   'plugin.learn.reference': '参考答案',
+  'plugin.learn.rubricMissing': '（缺少：{terms}）',
   'plugin.learn.reviewPending': '{n} 个知识点还没复习过。',
   'plugin.learn.practiceScope': '练习范围：{topic}',
   'plugin.learn.dashboard': '掌握概览',

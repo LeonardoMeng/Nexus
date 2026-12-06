@@ -237,10 +237,12 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
       scope={practiceTopicId}
       weak={weak}
       limit={settings?.dailyLimit ?? 20}
-      onFinished={async (updatedPoints, updatedQuestions, logs) => {
+      onFinished={async (updatedPoints, updatedQuestions, logs, missed) => {
         if (updatedPoints.length > 0) await store.upsert(updatedPoints)
         if (updatedQuestions.length > 0) await store.upsertQuestions(updatedQuestions)
         for (const entry of logs) await store.log(entry)
+        // What exactly was missed goes to the harness; the daily sorting decides what to keep.
+        for (const entry of missed) await api.learner.memory.note(entry.text, entry.pointId).catch(() => undefined)
         await reload()
       }}
       onAdopt={async (question) => {

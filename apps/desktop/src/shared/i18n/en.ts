@@ -358,6 +358,7 @@ export const en = {
   'plugin.learn.previous': 'Previous',
   'plugin.learn.answered': '{n}/{total} answered',
   'plugin.learn.reference': 'Reference answer',
+  'plugin.learn.rubricMissing': '(missing: {terms})',
   'plugin.learn.reviewPending': '{n} point(s) never reviewed.',
   'plugin.learn.practiceScope': 'Practice scope: {topic}',
   'plugin.learn.dashboard': 'Dashboard',

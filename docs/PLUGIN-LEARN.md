@@ -707,3 +707,28 @@ Learn 留下的：
 - harness 有变化时（比如 Chat 里），Learn 的界面通过 `onChange` 刷新。
 - 设置页不再管理身份，改为指向 Chat 设置；Learn 菜单里的"我的记忆"去掉了，入口在 Chat 侧栏。
 - 出题顺序参考 harness 的薄弱点（`api.learner.weakPoints`）：每个原因都会提高优先级（掌握度低 +0.25，最近答错 +0.5，记忆里有误解 +1），记忆里有误解的点即使没到复习时间也会出。
+
+# v1.1 · 按得分点评分
+
+题目可以带 `rubric`（得分点）。每个得分点包含：`text`（要答到什么），可选的 `mustInclude`（必须原样出现的词或公式），可选的 `point`（导入时写知识点名，存成 `pointId`），以及可选的 `weight`。
+
+- 评分（`rubric.ts`）：模型只对每个得分点判「答到 / 部分答到 / 没答到」，并引用原话，不给总分（`main/llm.ts` 的 `RUBRIC_PROMPT`）。`mustInclude` 由代码检查，缺了这一条最多给一半。总分 = 5 × Σ(权重 × 得分) / Σ权重，由代码计算，同样的判定总是得到同样的分。没有配模型时，按每个得分点的措辞覆盖率判定。
+- 按知识点给分：挂了知识点的得分点只算给那个知识点；没有专属得分点的知识点用整题分。交卷后每个关联的知识点各记一条复习日志和一条证据（以前只记第一个知识点）。
+- 记忆：判为「没答到」的得分点通过 `learner.memory.note` 进入 harness 的 inbox，每日整理时决定是否写进那个知识点的记忆页（「卡点 / 误解」）。
+- 报告：每道题列出得分点，标 ✓ / ½ / ✗，附缺少的必需词和引用的原话；综合题还会显示每个知识点各自的分数。
+- 没有 `rubric` 的题照旧：模型给总分，没配模型时按关键词覆盖率评分。
+
+导入格式：
+
+```json
+{ "questions": [{
+  "prompt": "Write scaled dot-product attention and explain the √d_k.",
+  "reference": "softmax(QKᵀ/√d_k)V; the scaling keeps dot products from saturating softmax.",
+  "points": ["Scaled Dot-Product Attention", "Softmax"],
+  "rubric": [
+    { "text": "Writes softmax(QKᵀ/√d_k)V", "mustInclude": ["softmax", "√d_k"], "point": "Scaled Dot-Product Attention" },
+    { "text": "Scaling keeps the dot products from growing with d_k", "point": "Scaled Dot-Product Attention" },
+    { "text": "Otherwise softmax saturates and its gradients vanish", "point": "Softmax" }
+  ]
+}]}
+```
