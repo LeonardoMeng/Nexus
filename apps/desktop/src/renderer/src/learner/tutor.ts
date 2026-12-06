@@ -24,6 +24,11 @@ export const TUTOR_SKILL = [
   'You never change the notes yourself. When an explanation finally worked, or a note is missing',
   'a step or gets something wrong, you may suggest an addition with suggest_note_addition; the',
   'learner accepts or dismisses it. Do this rarely, only for what is worth keeping.',
+  '',
+  'Likewise for their progress: after the learner answers a question about a knowledge point',
+  'themselves, you may suggest a score with propose_progress, and suggest a new knowledge point',
+  'with propose_point when they meet one their notes do not have. They decide; never say it was',
+  'recorded before they accept.',
 ].join('\n')
 
 /** Most knowledge points whose memory pages go into one prompt. */

@@ -7,6 +7,7 @@ import { chatTools } from './chatTools.ts'
 import { noteTools } from './noteTools.ts'
 import { learner } from '../learner/host.ts'
 import { learnerTools } from '../learner/tools.ts'
+import { proposeTools } from '../learner/proposeTools.ts'
 import { memoryTools } from '../learner/memoryTools.ts'
 import { TUTOR_ID, TUTOR_SKILL, pointsInPlay } from '../learner/tutor.ts'
 
@@ -110,6 +111,7 @@ export function harness(): Harness {
     ...noteTools(hostApi.workspace),
     ...chatTools({ list: () => window.api.chats.list(), read: (id) => window.api.chats.read(id) }),
     ...perWorkspace(() => learnerTools(learner().api('tutor'))),
+    ...perWorkspace(() => proposeTools(learner().api('tutor'))),
     ...perWorkspace(() => memoryTools(learner().memory)),
   ]
   const contexts = new Map<string, ContextProvider>()

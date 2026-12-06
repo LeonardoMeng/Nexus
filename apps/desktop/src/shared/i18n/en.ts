@@ -126,6 +126,7 @@ export const en = {
   'chat.savedOpen': 'Saved · open',
   'chat.proposalNote': 'Suggested addition',
   'chat.proposalProgress': 'Progress to record',
+  'chat.proposalPoint': 'New knowledge point',
   'chat.proposalAccept': 'Accept',
   'chat.proposalDismiss': 'Dismiss',
   'chat.proposalAccepted': 'Accepted',

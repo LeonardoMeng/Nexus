@@ -52,7 +52,7 @@ export function ProposalCard({
   return (
     <div className={`proposal${decision ? ` is-${decision}` : ''}`}>
       <div className="proposal__head">
-        <span className="proposal__kind">{t(tool.name === 'propose_progress' ? 'chat.proposalProgress' : 'chat.proposalNote')}</span>
+        <span className="proposal__kind">{t(tool.name === 'propose_progress' ? 'chat.proposalProgress' : tool.name === 'propose_point' ? 'chat.proposalPoint' : 'chat.proposalNote')}</span>
         {view && <span className="proposal__title">{view.title}</span>}
       </div>
       {view?.reason && <p className="proposal__reason">{view.reason}</p>}

@@ -120,6 +120,7 @@ export const zh = {
   'chat.savedOpen': '已保存 · 打开',
   'chat.proposalNote': '建议补充笔记',
   'chat.proposalProgress': '建议记录学习情况',
+  'chat.proposalPoint': '建议新增知识点',
   'chat.proposalAccept': '采纳',
   'chat.proposalDismiss': '忽略',
   'chat.proposalAccepted': '已采纳',
