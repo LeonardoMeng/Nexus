@@ -12,6 +12,7 @@ import { ChatSettings } from './ChatSettings'
 import { MemoryView } from './MemoryView'
 import { KnowledgeView } from '../knowledge/KnowledgeView'
 import { ChatStart } from './ChatStart'
+import { renderChatMarkdown } from '../agent/markdown.ts'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -172,9 +173,12 @@ export function ChatView(): JSX.Element {
                 }
                 if (entry.type === 'assistant') {
                   return (
-                    <div key={index} className="chatview__msg chatview__msg--assistant">
-                      {entry.text}
-                    </div>
+                    <div
+                      key={index}
+                      className="chatview__msg chatview__msg--assistant chatmd"
+                      // Escaped and link-filtered in renderChatMarkdown.
+                      dangerouslySetInnerHTML={{ __html: renderChatMarkdown(entry.text) }}
+                    />
                   )
                 }
                 if (entry.type === 'tool') {

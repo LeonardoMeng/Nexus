@@ -4265,3 +4265,94 @@ button.chatstart__note:hover {
   background: var(--nb-color-hover);
   color: var(--nb-color-text);
 }
+
+/* Markdown in assistant messages. */
+.chatview__msg.chatmd {
+  white-space: normal;
+}
+
+.chatmd > :first-child {
+  margin-top: 0;
+}
+
+.chatmd > :last-child {
+  margin-bottom: 0;
+}
+
+.chatmd p,
+.chatmd ul,
+.chatmd ol,
+.chatmd pre,
+.chatmd table,
+.chatmd blockquote,
+.chatmd .katex-display {
+  margin: 0 0 10px;
+}
+
+.chatmd ul,
+.chatmd ol {
+  padding-left: 22px;
+}
+
+.chatmd li + li {
+  margin-top: 2px;
+}
+
+.chatmd h1,
+.chatmd h2,
+.chatmd h3,
+.chatmd h4 {
+  margin: 14px 0 6px;
+  font-size: var(--nb-font-size);
+  font-weight: 600;
+}
+
+.chatmd code {
+  padding: 1px 4px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-code-bg);
+  color: var(--nb-color-code-text);
+  font-family: var(--nb-font-mono);
+  font-size: var(--nb-font-small);
+}
+
+.chatmd pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--nb-radius-md);
+  background: var(--nb-color-code-bg);
+}
+
+.chatmd pre code {
+  padding: 0;
+  background: transparent;
+  white-space: pre;
+}
+
+.chatmd blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--nb-color-quote-bar);
+  color: var(--nb-color-text-muted);
+}
+
+.chatmd table {
+  border-collapse: collapse;
+  font-size: var(--nb-font-small);
+}
+
+.chatmd th,
+.chatmd td {
+  padding: 4px 8px;
+  border: 1px solid var(--nb-color-border);
+  text-align: left;
+}
+
+.chatmd a {
+  color: var(--nb-color-accent);
+  text-decoration: underline;
+}
+
+.chatmd .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
