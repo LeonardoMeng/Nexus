@@ -11,10 +11,24 @@ import { ReviewPanel } from './ReviewPanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { DashboardPanel } from './DashboardPanel'
 import { ImportDialog } from './ImportDialog'
+import { RecordsSection } from './RecordsSection'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
-  const { store, points, questions, logs, topics, storedTopics, settings, reload } = useLearn(api)
+  const {
+    store,
+    points,
+    questions,
+    logs,
+    topics,
+    storedTopics,
+    settings,
+    user,
+    others,
+    hasOwnProgress,
+    isPrivate,
+    reload,
+  } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
   const [practiceTopicId, setPracticeTopicId] = useState<string | null>(null)
   const [pointDialog, setPointDialog] = useState(false)
@@ -68,7 +82,19 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
   }
 
   if (screen === 'dashboard') {
-    return <DashboardPanel points={points} topics={storedTopics} logs={logs} />
+    // Someone else's progress is here and you have none: offer to take it over.
+    const notice =
+      !hasOwnProgress && others.length > 0 ? (
+        <div className="plugin-notice">
+          <span>
+            {t('plugin.learn.inheritNotice', { names: others.map((other) => other.name).join(', ') })}
+          </span>
+          <button type="button" className="plugin-button" onClick={() => setScreen('settings')}>
+            {t('plugin.learn.inheritGo')}
+          </button>
+        </div>
+      ) : null
+    return <DashboardPanel points={points} topics={storedTopics} logs={logs} notice={notice} />
   }
 
   if (screen === 'topics') {
@@ -220,6 +246,16 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
 
           <p className="plugin-page__meta">{llm?.path}</p>
         </section>
+
+        <RecordsSection
+          api={api}
+          store={store}
+          user={user}
+          others={others}
+          hasOwnProgress={hasOwnProgress}
+          isPrivate={isPrivate}
+          reload={reload}
+        />
       </div>
     )
   }

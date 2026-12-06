@@ -70,6 +70,15 @@ const api: DesktopApi = {
     read: (pluginId, file) => ipcRenderer.invoke('plugin:read', pluginId, file),
     write: (pluginId, file, contents) =>
       ipcRenderer.invoke('plugin:write', pluginId, file, contents),
+    listDir: (pluginId, dir) => ipcRenderer.invoke('plugin:list', pluginId, dir),
+    remove: (pluginId, file) => ipcRenderer.invoke('plugin:remove', pluginId, file),
+    ignored: (pluginId, dir) => ipcRenderer.invoke('plugin:ignored', pluginId, dir),
+    setIgnored: (pluginId, dir, ignored) =>
+      ipcRenderer.invoke('plugin:set-ignored', pluginId, dir, ignored),
+  },
+  user: {
+    get: () => ipcRenderer.invoke('user:get'),
+    rename: (name) => ipcRenderer.invoke('user:rename', name),
   },
   search: (query) => ipcRenderer.invoke('search:query', query),
   app: {

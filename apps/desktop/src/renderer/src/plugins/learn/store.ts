@@ -1,4 +1,13 @@
-import type { DataPort, LearnSettings, Point, Question, ReviewLog, StoredTopic } from './types.ts'
+import type {
+  DataPort,
+  LearnSettings,
+  LearnUser,
+  OtherLearner,
+  Point,
+  Question,
+  ReviewLog,
+  StoredTopic,
+} from './types.ts'
 
 /**
  * Storage contract.
@@ -45,16 +54,50 @@ export interface PointStore {
 
   readSettings(): Promise<LearnSettings>
   writeSettings(settings: LearnSettings): Promise<void>
+
+  /** The person whose progress this store reads and writes. */
+  user(): Promise<LearnUser>
+
+  /** Ask the host again (after a rename) and refresh `profile.json`. */
+  refreshUser(): Promise<void>
+
+  /** Whether the current person has any progress stored yet. */
+  hasOwnProgress(): Promise<boolean>
+
+  /** Other people whose progress is stored in this workspace. */
+  otherLearners(): Promise<OtherLearner[]>
+
+  /**
+   * Take over another person's progress: it is copied under the current
+   * person's id; the original stays where it is.
+   */
+  inherit(fromUserId: string): Promise<void>
+
+  /** Whether the current person's progress is kept out of git. */
+  isPrivate(): Promise<boolean>
+  setPrivate(value: boolean): Promise<void>
 }
 
-export type StoreBackendFactory = (port: DataPort) => PointStore
+/** Who the store works for; resolved lazily so the host can answer asynchronously. */
+export type UserSource = LearnUser | (() => Promise<LearnUser>)
+
+export interface StoreOptions {
+  user: UserSource
+  /** Optional git control for the per-person directory. */
+  privacy?: {
+    ignored(dir: string): Promise<boolean>
+    setIgnored(dir: string, ignored: boolean): Promise<void>
+  }
+}
+
+export type StoreBackendFactory = (port: DataPort, options: StoreOptions) => PointStore
 
 const backends = new Map<string, StoreBackendFactory>()
 
 /**
  * Register a storage backend. Adding SQLite later looks like:
  *
- *   registerStoreBackend('sqlite', (port) => new SqlitePointStore(port))
+ *   registerStoreBackend('sqlite', (port, options) => new SqlitePointStore(port, options))
  */
 export function registerStoreBackend(kind: string, factory: StoreBackendFactory): void {
   backends.set(kind, factory)
@@ -64,8 +107,8 @@ export function availableStoreBackends(): string[] {
   return Array.from(backends.keys())
 }
 
-export function createPointStore(kind: string, port: DataPort): PointStore {
+export function createPointStore(kind: string, port: DataPort, options: StoreOptions): PointStore {
   const factory = backends.get(kind)
   if (!factory) throw new Error(`unknown store backend: ${kind}`)
-  return factory(port)
+  return factory(port, options)
 }

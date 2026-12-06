@@ -36,8 +36,9 @@ function rememberedPage(workspace: { root: string } | null): string | null {
 import { buildMenu, defaultKeymap } from './menu'
 import type { Keymap } from '../shared/commands'
 import { DEFAULT_LOCALE, translate, type Locale } from '../shared/i18n'
-import { join } from 'node:path'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { readUser, renameUser } from './user'
 
 export interface Bootstrap {
   workspace: { root: string; name: string } | null
@@ -100,23 +101,70 @@ export function registerIpc(): void {
     return dir
   }
 
-  const pluginFile = async (pluginId: string, file: string): Promise<string> => {
-    if (!/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('invalid file name')
-    return join(await pluginDir(pluginId), file)
+  /**
+   * A path inside the plugin's directory: one to four segments separated by
+   * `/`, each a plain name that does not start with a dot. That keeps a plugin
+   * out of its neighbours' data and out of hidden files.
+   */
+  const SEGMENT = /^[\w.-]+$/
+  const pluginPath = async (pluginId: string, path: string): Promise<string> => {
+    const segments = path.split('/')
+    if (
+      segments.length === 0 ||
+      segments.length > 4 ||
+      segments.some((part) => !SEGMENT.test(part) || part.startsWith('.'))
+    ) {
+      throw new Error('invalid file name')
+    }
+    return join(await pluginDir(pluginId), ...segments)
   }
 
-  ipcMain.handle('plugin:list', async (_event, pluginId: string) => {
-    const entries = await readdir(await pluginDir(pluginId)).catch(() => [])
+  ipcMain.handle('plugin:list', async (_event, pluginId: string, dir?: string) => {
+    const base = dir ? await pluginPath(pluginId, dir) : await pluginDir(pluginId)
+    const entries = await readdir(base).catch(() => [])
     return entries.filter((name) => !name.startsWith('.'))
   })
 
   ipcMain.handle('plugin:read', async (_event, pluginId: string, file: string) => {
-    return readFile(await pluginFile(pluginId, file), 'utf8').catch(() => null)
+    return readFile(await pluginPath(pluginId, file), 'utf8').catch(() => null)
   })
 
   ipcMain.handle('plugin:write', async (_event, pluginId: string, file: string, contents: string) => {
-    await writeFile(await pluginFile(pluginId, file), contents, 'utf8')
+    const path = await pluginPath(pluginId, file)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, contents, 'utf8')
   })
+
+  ipcMain.handle('plugin:remove', async (_event, pluginId: string, file: string) => {
+    await unlink(await pluginPath(pluginId, file)).catch(() => undefined)
+  })
+
+  /**
+   * Keep a plugin sub-directory out of git: a `.gitignore` of `*` inside it
+   * ignores the directory and itself. Files already committed stay tracked
+   * until they are removed from the index.
+   */
+  ipcMain.handle('plugin:ignored', async (_event, pluginId: string, dir: string) => {
+    const path = join(await pluginPath(pluginId, dir), '.gitignore')
+    return (await readFile(path, 'utf8').catch(() => null)) !== null
+  })
+
+  ipcMain.handle(
+    'plugin:set-ignored',
+    async (_event, pluginId: string, dir: string, ignored: boolean) => {
+      const base = await pluginPath(pluginId, dir)
+      const path = join(base, '.gitignore')
+      if (ignored) {
+        await mkdir(base, { recursive: true })
+        await writeFile(path, '*\n', 'utf8')
+      } else {
+        await unlink(path).catch(() => undefined)
+      }
+    },
+  )
+
+  ipcMain.handle('user:get', async () => readUser())
+  ipcMain.handle('user:rename', async (_event, name: string) => renameUser(name))
 
   ipcMain.handle('llm:config', async () => ({ ...(await readLlmConfig()), path: llmConfigPath() }))
 

@@ -134,6 +134,17 @@ export interface DesktopApi {
     list(pluginId: string): Promise<string[]>
     read(pluginId: string, file: string): Promise<string | null>
     write(pluginId: string, file: string, contents: string): Promise<void>
+    /** Entries of a sub-directory (`users`), files and folders alike. */
+    listDir(pluginId: string, dir: string): Promise<string[]>
+    remove(pluginId: string, file: string): Promise<void>
+    /** Whether a sub-directory is kept out of git by its own `.gitignore`. */
+    ignored(pluginId: string, dir: string): Promise<boolean>
+    setIgnored(pluginId: string, dir: string, ignored: boolean): Promise<void>
+  }
+  /** The person on this machine; stored in `~/.nexus/user.json`, never in a workspace. */
+  user: {
+    get(): Promise<{ id: string; name: string }>
+    rename(name: string): Promise<{ id: string; name: string }>
   }
   search(query: string): Promise<SearchHit[]>
   app: {
