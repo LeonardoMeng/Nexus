@@ -10,6 +10,8 @@ import { useChat } from '../agent/chatState.ts'
 import type { ChatEntry, Conversation } from '../../../shared/agent.ts'
 import { ChatSettings } from './ChatSettings'
 import { MemoryView } from './MemoryView'
+import { KnowledgeView } from '../knowledge/KnowledgeView'
+import { ChatStart } from './ChatStart'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -24,31 +26,29 @@ export function ChatView(): JSX.Element {
   const update = useChat((state) => state.update)
   const newChat = useChat((state) => state.newChat)
   const locale = useApp((state) => state.locale)
-  const activeRel = useApp((state) => state.activeRel)
   const pages = useApp((state) => state.pages)
   const { agents, tools, contexts, memory } = useMemo(() => harness(), [])
   const [draft, setDraft] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
-  // Opening Chat with nothing on screen starts a conversation about the last note.
+  // Opening Chat with nothing on screen shows the start page (no note chosen yet).
   useEffect(() => {
     if (view !== 'chat' || current) return
-    const title = activeRel ? findPage(pages, activeRel)?.title ?? activeRel : t('chat.untitled')
-    newChat(activeRel, title, agents[0]?.id ?? '')
-  }, [view, current, activeRel, pages, agents, newChat, t])
+    newChat(null, t('chat.untitled'), agents[0]?.id ?? '')
+  }, [view, current, agents, newChat, t])
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
   }, [current?.entries.length])
 
   if (view === 'settings') return <ChatSettings />
-  if (view === 'memory')
+  if (view === 'memory' || view === 'points' || view === 'topics')
     return (
       <main className="main">
         <div className="main-body plugin-body">
           <div className="plugin-scroll">
-            <MemoryView />
+            {view === 'memory' ? <MemoryView /> : <KnowledgeView page={view} />}
           </div>
         </div>
       </main>
@@ -125,6 +125,25 @@ export function ChatView(): JSX.Element {
     }
   }
 
+  if (fresh)
+    return (
+      <main className="main">
+        <div className="main-body plugin-body">
+          <div className="plugin-scroll chatstart__scroll">
+            <ChatStart
+              current={current}
+              agents={agents}
+              agent={agent}
+              draft={draft}
+              setDraft={setDraft}
+              onSend={() => void send()}
+              busy={!!busyId}
+            />
+          </div>
+        </div>
+      </main>
+    )
+
   return (
     <main className="main">
       <div className="main-body plugin-body">
@@ -132,56 +151,15 @@ export function ChatView(): JSX.Element {
           <div className="plugin-page chatview">
             <h1>{current.title}</h1>
             <div className="chatview__meta">
-              {fresh ? (
-                <>
-                  <select
-                    className="plugin-select"
-                    value={current.pageRel ?? ''}
-                    onChange={(event) => {
-                      const pageRel = event.target.value || null
-                      const title = pageRel
-                        ? findPage(pages, pageRel)?.title ?? pageRel
-                        : t('chat.untitled')
-                      useChat.setState({ current: { ...current, pageRel, title } })
-                    }}
-                  >
-                    <option value="">{t('chat.noPage')}</option>
-                    {flatten(pages).map((page) => (
-                      <option key={page.relPath} value={page.relPath}>
-                        {page.title}
-                      </option>
-                    ))}
-                  </select>
-                  {agents.length > 1 && (
-                    <select
-                      className="plugin-select"
-                      value={agent?.id ?? ''}
-                      onChange={(event) =>
-                        useChat.setState({ current: { ...current, agentId: event.target.value } })
-                      }
-                    >
-                      {agents.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {t(entry.titleKey)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </>
-              ) : (
-                <>
-                  {pageTitle && (
-                    <button type="button" className="chatview__page" onClick={openNote}>
-                      📄 {pageTitle}
-                    </button>
-                  )}
-                </>
+              {pageTitle && (
+                <button type="button" className="chatview__page" onClick={openNote}>
+                  📄 {pageTitle}
+                </button>
               )}
               {agent && <span className="plugin-page__meta">{t('chat.withAgent', { name: t(agent.titleKey) })}</span>}
             </div>
 
             {!agent && <p className="plugin-page__meta">{t('chat.noAgents')}</p>}
-            {fresh && <p className="plugin-page__lead">{t('chat.lead')}</p>}
 
             <div className="chatview__log" ref={logRef}>
               {current.entries.map((entry, index) => {
@@ -248,13 +226,3 @@ export function ChatView(): JSX.Element {
     </main>
   )
 }
-
-type PageLike = { relPath: string; title: string; children?: PageLike[] }
-function flatten(pages: PageLike[], out: { relPath: string; title: string }[] = []) {
-  for (const page of pages) {
-    out.push({ relPath: page.relPath, title: page.title })
-    if (page.children?.length) flatten(page.children, out)
-  }
-  return out
-}
-

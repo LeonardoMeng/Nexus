@@ -696,7 +696,8 @@ Chat 左侧栏和 Learn 菜单里都有"我的记忆"（同一个页面，插件
 Learn 留下的：
 
 - 题库 `questions.json`（共享），以及每人的 `users/<id>/state.json`（每个知识点的排期：reviews、lastReviewedAt、dueAt、bookmarked；每道题的作答记录）、`reviews.jsonl`、`settings.json`。
-- 练习、交卷、AI 评分（Learn 自己的模型设置）、错题本、复习看板、知识点和主题的导入与编辑界面。
+- 练习、交卷、AI 评分（Learn 自己的模型设置）、错题本、复习看板。
+- 知识点和主题的页面（表格、主题树、导入、新建）也搬到了 harness，在 Chat 侧栏里。主题树上的"练习"是 Learn 通过 `topicActions` 加上去的，点了会打开 Learn 的练习并限定在这个主题。
 
 和 harness 的往来全部经过 `api.learner`：
 

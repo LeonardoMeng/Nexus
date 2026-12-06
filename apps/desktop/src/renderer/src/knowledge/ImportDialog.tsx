@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { useT } from '../../i18n'
-import type { Point, StoredTopic } from './types.ts'
-import { mergeByName } from './jsonStore.ts'
-import { slugifyPath } from './topics.ts'
+import { useT } from '../i18n'
+import type { KnowledgePoint, StoredTopic } from '../learner/types.ts'
+import { mergeByName } from '../learner/store.ts'
+import { slugifyPath } from '../learner/topics.ts'
 
 export interface ParsedImport {
-  points: Point[]
+  points: KnowledgePoint[]
   /** Topics declared in the payload, keyed by their path. */
   topics: StoredTopic[]
   error: string | null
@@ -61,7 +61,7 @@ export function parseImport(raw: string): ParsedImport {
     }
 
     const now = new Date().toISOString()
-    const points: Point[] = []
+    const points: KnowledgePoint[] = []
     for (const item of list as Record<string, unknown>[]) {
       const name = typeof item.name === 'string' ? item.name.trim() : ''
       const statement = typeof item.statement === 'string' ? item.statement.trim() : ''
@@ -78,10 +78,6 @@ export function parseImport(raw: string): ParsedImport {
           ? item.topics.filter((a): a is string => typeof a === 'string')
           : [],
         createdAt: now,
-        mastery: 0,
-        reviews: 0,
-        lastReviewedAt: null,
-        dueAt: null,
       })
     }
     return {
@@ -100,10 +96,10 @@ export function ImportDialog({
   onClose,
   onConfirm,
 }: {
-  existing: Point[]
+  existing: KnowledgePoint[]
   existingTopics: StoredTopic[]
   onClose: () => void
-  onConfirm: (points: Point[], topics: StoredTopic[]) => Promise<void> | void
+  onConfirm: (points: KnowledgePoint[], topics: StoredTopic[]) => Promise<void> | void
 }): JSX.Element {
   const t = useT()
   const [draft, setDraft] = useState('')
@@ -131,7 +127,7 @@ export function ImportDialog({
       <div className="modal__scrim" onClick={onClose} />
       <div className="modal__panel">
         <header className="modal__head">
-          <h2>{t('plugin.learn.import')}</h2>
+          <h2>{t('knowledge.import')}</h2>
           <button type="button" className="iconbtn iconbtn--sm" onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -141,7 +137,7 @@ export function ImportDialog({
           className="plugin-textarea modal__body"
           rows={10}
           autoFocus
-          placeholder={t('plugin.learn.importPlaceholder')}
+          placeholder={t('knowledge.importPlaceholder')}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
@@ -151,18 +147,18 @@ export function ImportDialog({
             <span className="plugin-error">{parsed.error}</span>
           ) : preview ? (
             <span className="modal__summary">
-              {t('plugin.learn.previewTopics', { n: preview.newTopics })} ·{' '}
-              {t('plugin.learn.previewSummary', {
+              {t('knowledge.previewTopics', { n: preview.newTopics })} ·{' '}
+              {t('knowledge.previewSummary', {
                 created: preview.created,
                 merged: preview.merged,
               })}
             </span>
           ) : (
-            <span className="modal__summary">{t('plugin.learn.importHint')}</span>
+            <span className="modal__summary">{t('knowledge.importHint')}</span>
           )}
           <span className="modal__spacer" />
           <button type="button" className="plugin-button" onClick={onClose}>
-            {t('plugin.learn.cancel')}
+            {t('knowledge.cancel')}
           </button>
           <button
             type="button"
@@ -173,7 +169,7 @@ export function ImportDialog({
               void Promise.resolve(onConfirm(preview.points, preview.topics)).then(onClose)
             }}
           >
-            {t('plugin.learn.applyShort')}
+            {t('knowledge.applyShort')}
           </button>
         </footer>
       </div>

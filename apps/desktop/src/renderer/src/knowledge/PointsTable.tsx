@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { useT } from '../../i18n'
-import { FilterIcon, PlusIcon, SearchIcon } from '../../components/Icons'
-import type { Point } from './types.ts'
-import type { Topic } from './topics.ts'
+import { useT } from '../i18n'
+import { FilterIcon, PlusIcon, SearchIcon } from '../components/Icons'
+import type { KnowledgePoint, StoredTopic } from '../learner/types.ts'
 
-type SortKey = 'name' | 'mastery' | 'reviews' | 'due'
+/** A point with this person's mastery of it. */
+export interface PointRow extends KnowledgePoint {
+  mastery: number
+  /** Pieces of evidence the mastery rests on. */
+  evidence: number
+  lastSeenAt: string | null
+}
+
+type SortKey = 'name' | 'mastery' | 'evidence' | 'seen'
 
 interface Filters {
   topic: string
@@ -27,11 +34,11 @@ export function PointsTable({
   onNew,
   onDelete,
 }: {
-  points: Point[]
-  topics: Topic[]
+  points: PointRow[]
+  topics: StoredTopic[]
   onImport: () => void
   onNew: () => void
-  onDelete: (point: Point) => void
+  onDelete: (point: PointRow) => void
 }): JSX.Element {
   const t = useT()
   const [search, setSearch] = useState('')
@@ -58,8 +65,8 @@ export function PointsTable({
         }
       }
       if (filters.mastery > 0 && point.mastery < filters.mastery) return false
-      if (filters.reviews === 'never' && point.reviews > 0) return false
-      if (filters.reviews === 'reviewed' && point.reviews === 0) return false
+      if (filters.reviews === 'never' && point.evidence > 0) return false
+      if (filters.reviews === 'reviewed' && point.evidence === 0) return false
       if (!query) return true
       return (
         point.name.toLowerCase().includes(query) ||
@@ -70,8 +77,8 @@ export function PointsTable({
 
     const sorted = [...filtered].sort((a, b) => {
       if (sort === 'name') return a.name.localeCompare(b.name)
-      if (sort === 'reviews') return a.reviews - b.reviews
-      if (sort === 'due') return (a.dueAt ?? '').localeCompare(b.dueAt ?? '')
+      if (sort === 'evidence') return a.evidence - b.evidence
+      if (sort === 'seen') return (a.lastSeenAt ?? '').localeCompare(b.lastSeenAt ?? '')
       return a.mastery - b.mastery
     })
     return ascending ? sorted : sorted.reverse()
@@ -98,16 +105,16 @@ export function PointsTable({
     <div className="ptable">
       <div className="ptable__bar">
         <button type="button" className="plugin-button plugin-button--primary" onClick={onNew}>
-          <PlusIcon size={13} /> {t('plugin.learn.newPoint')}
+          <PlusIcon size={13} /> {t('knowledge.newPoint')}
         </button>
         <button type="button" className="plugin-button" onClick={onImport}>
-          {t('plugin.learn.importButton')}
+          {t('knowledge.importButton')}
         </button>
 
         <button
           type="button"
           className={`iconbtn iconbtn--sm${searchOpen ? ' is-active' : ''}`}
-          aria-label={t('plugin.learn.search')}
+          aria-label={t('knowledge.search')}
           onClick={() => setSearchOpen(!searchOpen)}
         >
           <SearchIcon size={15} />
@@ -116,7 +123,7 @@ export function PointsTable({
           <input
             className="plugin-input ptable__search"
             autoFocus
-            placeholder={t('plugin.learn.search')}
+            placeholder={t('knowledge.search')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -126,7 +133,7 @@ export function PointsTable({
           <button
             type="button"
             className={`iconbtn iconbtn--sm${filterOpen || active ? ' is-active' : ''}`}
-            aria-label={t('plugin.learn.filter')}
+            aria-label={t('knowledge.filter')}
             onClick={() => setFilterOpen(!filterOpen)}
           >
             <FilterIcon size={15} />
@@ -134,13 +141,13 @@ export function PointsTable({
           {filterOpen && (
             <div className="filterpanel">
               <label className="filterpanel__row">
-                <span>{t('plugin.learn.filterTopic')}</span>
+                <span>{t('knowledge.filterTopic')}</span>
                 <select
                   className="plugin-select"
                   value={filters.topic}
                   onChange={(event) => setFilters({ ...filters, topic: event.target.value })}
                 >
-                  <option value="">{t('plugin.learn.allTopics')}</option>
+                  <option value="">{t('knowledge.allTopics')}</option>
                   {topics.map((topic) => (
                     <option key={topic.id} value={topic.id}>
                       {topic.path.join(' / ')}
@@ -149,7 +156,7 @@ export function PointsTable({
                 </select>
               </label>
               <label className="filterpanel__row">
-                <span>{t('plugin.learn.filterMatch')}</span>
+                <span>{t('knowledge.filterMatch')}</span>
                 <select
                   className="plugin-select"
                   value={filters.match}
@@ -157,12 +164,12 @@ export function PointsTable({
                     setFilters({ ...filters, match: event.target.value as Filters['match'] })
                   }
                 >
-                  <option value="contains">{t('plugin.learn.matchContains')}</option>
-                  <option value="equals">{t('plugin.learn.matchEquals')}</option>
+                  <option value="contains">{t('knowledge.matchContains')}</option>
+                  <option value="equals">{t('knowledge.matchEquals')}</option>
                 </select>
               </label>
               <label className="filterpanel__row">
-                <span>{t('plugin.learn.filterMastery')}</span>
+                <span>{t('knowledge.filterMastery')}</span>
                 <input
                   className="plugin-input"
                   type="number"
@@ -176,7 +183,7 @@ export function PointsTable({
                 />
               </label>
               <label className="filterpanel__row">
-                <span>{t('plugin.learn.filterReviews')}</span>
+                <span>{t('knowledge.filterReviews')}</span>
                 <select
                   className="plugin-select"
                   value={filters.reviews}
@@ -184,9 +191,9 @@ export function PointsTable({
                     setFilters({ ...filters, reviews: event.target.value as Filters['reviews'] })
                   }
                 >
-                  <option value="any">{t('plugin.learn.anyReviews')}</option>
-                  <option value="never">{t('plugin.learn.neverReviewed')}</option>
-                  <option value="reviewed">{t('plugin.learn.reviewed')}</option>
+                  <option value="any">{t('knowledge.anyReviews')}</option>
+                  <option value="never">{t('knowledge.neverReviewed')}</option>
+                  <option value="reviewed">{t('knowledge.reviewed')}</option>
                 </select>
               </label>
               <div className="filterpanel__foot">
@@ -198,29 +205,29 @@ export function PointsTable({
                     setFilterOpen(false)
                   }}
                 >
-                  {t('plugin.learn.clearFilters')}
+                  {t('knowledge.clearFilters')}
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        <span className="plugin-count">{t('plugin.learn.count', { n: rows.length })}</span>
+        <span className="plugin-count">{t('knowledge.count', { n: rows.length })}</span>
       </div>
 
       {rows.length === 0 ? (
-        <p className="plugin-page__meta">{t('plugin.learn.empty')}</p>
+        <p className="plugin-page__meta">{t('knowledge.empty')}</p>
       ) : (
         <div className="ptable__scroll">
           <table className="ptable__table">
             <thead>
               <tr>
-                {header('name', t('plugin.learn.colName'))}
-                <th>{t('plugin.learn.colTopics')}</th>
-                <th>{t('plugin.learn.colStatement')}</th>
-                {header('mastery', t('plugin.learn.colMastery'))}
-                {header('reviews', t('plugin.learn.colReviews'))}
-                {header('due', t('plugin.learn.colDue'))}
+                {header('name', t('knowledge.colName'))}
+                <th>{t('knowledge.colTopics')}</th>
+                <th>{t('knowledge.colStatement')}</th>
+                {header('mastery', t('knowledge.colMastery'))}
+                {header('evidence', t('knowledge.colReviews'))}
+                {header('seen', t('knowledge.colLastSeen'))}
                 <th aria-label="actions" />
               </tr>
             </thead>
@@ -235,7 +242,7 @@ export function PointsTable({
                       ) : (
                         point.topics.map((id) => (
                           <span key={id} className="chip">
-                            {topicById.get(id)?.title ?? id.split('/').pop()}
+                            {topicById.get(id)?.path.at(-1) ?? id.split('/').pop()}
                           </span>
                         ))
                       )}
@@ -247,15 +254,15 @@ export function PointsTable({
                       {Math.round(point.mastery * 100)}%
                     </span>
                   </td>
-                  <td className="ptable__muted">{point.reviews}</td>
+                  <td className="ptable__muted">{point.evidence}</td>
                   <td className="ptable__muted">
-                    {point.dueAt ? point.dueAt.slice(0, 10) : t('plugin.learn.never')}
+                    {point.lastSeenAt ? point.lastSeenAt.slice(0, 10) : t('knowledge.never')}
                   </td>
                   <td>
                     <button
                       type="button"
                       className="rowaction"
-                      aria-label={t('plugin.learn.delete')}
+                      aria-label={t('knowledge.delete')}
                       onClick={(event) => {
                         event.stopPropagation()
                         onDelete(point)

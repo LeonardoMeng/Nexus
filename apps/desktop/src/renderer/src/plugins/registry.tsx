@@ -18,10 +18,9 @@ export const PLUGINS: PluginDefinition[] = [
       { id: 'practice', titleKey: 'plugin.learn.practice', groupKey: 'plugin.learn.review' },
       { id: 'bank', titleKey: 'plugin.learn.bank', groupKey: 'plugin.learn.review' },
       { id: 'mistakes', titleKey: 'plugin.learn.mistakes', groupKey: 'plugin.learn.review' },
-      { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
-      { id: 'points', titleKey: 'plugin.learn.points' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,
+    topicActions: [{ id: 'practice', labelKey: 'plugin.learn.practice', screen: 'practice' }],
   },
 ]
