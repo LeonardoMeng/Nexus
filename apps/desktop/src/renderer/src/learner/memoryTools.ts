@@ -1,4 +1,4 @@
-import type { AgentTool } from '../../agent/types.ts'
+import type { AgentTool } from '../agent/types.ts'
 import type { MemoryStore } from './memory.ts'
 
 /**

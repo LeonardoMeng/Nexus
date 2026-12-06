@@ -11,8 +11,6 @@ import { ReviewPanel } from './ReviewPanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { DashboardPanel } from './DashboardPanel'
 import { ImportDialog } from './ImportDialog'
-import { RecordsSection } from './RecordsSection'
-import { MemoryPanel } from './MemoryPanel'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
@@ -27,7 +25,6 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
     user,
     others,
     hasOwnProgress,
-    isPrivate,
     reload,
   } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
@@ -83,18 +80,16 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
     )
   }
 
-  if (screen === 'memory') return <MemoryPanel api={api} points={points} />
-
   if (screen === 'dashboard') {
     // Someone else's progress is here and you have none: offer to take it over.
     const notice =
       !hasOwnProgress && others.length > 0 ? (
         <div className="plugin-notice">
           <span>
-            {t('plugin.learn.inheritNotice', { names: others.map((other) => other.name).join(', ') })}
+            {t('learner.inheritNotice', { names: others.map((other) => other.name).join(', ') })}
           </span>
-          <button type="button" className="plugin-button" onClick={() => setScreen('settings')}>
-            {t('plugin.learn.inheritGo')}
+          <button type="button" className="plugin-button" onClick={() => api.ui.open('learner-settings')}>
+            {t('learner.inheritGo')}
           </button>
         </div>
       ) : null
@@ -251,15 +246,18 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
           <p className="plugin-page__meta">{llm?.path}</p>
         </section>
 
-        <RecordsSection
-          api={api}
-          store={store}
-          user={user}
-          others={others}
-          hasOwnProgress={hasOwnProgress}
-          isPrivate={isPrivate}
-          reload={reload}
-        />
+        <section className="plugin-import">
+          <h2 className="plugin-subtitle">{t('learner.records')}</h2>
+          <p className="plugin-page__meta">{t('plugin.learn.recordsMoved', { name: user?.name ?? '' })}</p>
+          <div className="plugin-toolbar">
+            <button type="button" className="plugin-button" onClick={() => api.ui.open('learner-settings')}>
+              {t('plugin.learn.openRecords')}
+            </button>
+            <button type="button" className="plugin-button" onClick={() => api.ui.open('memory')}>
+              {t('chat.memory')}
+            </button>
+          </div>
+        </section>
       </div>
     )
   }

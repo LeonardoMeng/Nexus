@@ -489,9 +489,9 @@ async function chatProvider(
  * out. Failures come back as `ok: false` with a reason instead of throwing, so
  * the loop can show it and stop.
  */
-export async function chatWithModel(request: ChatRequest): Promise<ChatReply> {
+export async function chatWithModel(request: ChatRequest, scope: LlmScope = 'agent'): Promise<ChatReply> {
   const empty: ChatReply['message'] = { role: 'assistant', content: '', toolCalls: [] }
-  const stored = await readStored('agent')
+  const stored = await readStored(scope)
   const provider = stored.provider ?? 'deepseek'
   const model = stored.model ?? DEFAULT_MODEL[provider]
   const apiKey = decrypt(stored.apiKey)

@@ -13,6 +13,7 @@ import { Splitter } from './components/Splitter'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsDialog } from './components/SettingsDialog'
 import { useApp } from './store'
+import { startDreaming } from './learner/dreamRunner'
 import { useT } from './i18n'
 import { applyTextPreset } from './typography'
 
@@ -86,6 +87,10 @@ export function App(): JSX.Element {
   useEffect(() => {
     void boot()
   }, [boot])
+
+  // The harness's daily memory sorting, per workspace.
+  const root = useApp((state) => state.root)
+  useEffect(() => (root ? startDreaming() : undefined), [root])
 
   useEffect(() => {
     // Files changed outside the app (vim, git, Finder) → refresh tree/content.

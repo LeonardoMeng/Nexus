@@ -1,48 +1,56 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { useApp } from '../../store'
-import { useT } from '../../i18n'
-import { formatDateTime } from '../../../../shared/i18n'
-import type { PluginHostApi } from '../types'
-import { pointTemplate, type ChangeEntry, type InboxEntry, type MemoryKind, type PointPage } from './memory.ts'
-import { createLearnStore, createMemoryStore } from './storeFactory.ts'
-import type { Point } from './types.ts'
+import { useApp } from '../store'
+import { useT } from '../i18n'
+import { formatDateTime } from '../../../shared/i18n'
+import {
+  pointTemplate,
+  type ChangeEntry,
+  type DreamState,
+  type InboxEntry,
+  type MemoryKind,
+  type PointPage,
+} from '../learner/memory.ts'
+import { nextRunAt } from '../learner/dream.ts'
+import { isDreaming, runDream } from '../learner/dreamRunner.ts'
+import { learner } from '../learner/host.ts'
+import type { KnowledgePoint } from '../learner/types.ts'
 
 type Selection = { kind: MemoryKind; pointId?: string }
 
 const same = (a: Selection, b: Selection): boolean => a.kind === b.kind && a.pointId === b.pointId
 
 /**
- * "My memory": everything the tutor remembers about you, as plain files you
- * can read, edit and delete, plus the unsorted notes from chats and a log of
- * every change with undo.
+ * "My memory": everything the harness remembers about you, as plain files
+ * you can read, edit and delete, the unsorted notes from chats and plugins,
+ * the daily sorting, and a log of every change with undo.
  */
-export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points?: Point[] }): JSX.Element {
+export function MemoryView(): JSX.Element {
   const t = useT()
   const locale = useApp((state) => state.locale)
-  const memory = useMemo(() => createMemoryStore(api), [api])
+  const root = useApp((state) => state.root)
+  const memory = useMemo(() => learner().memory, [root])
   const [pages, setPages] = useState<PointPage[]>([])
   const [inbox, setInbox] = useState<InboxEntry[]>([])
   const [changes, setChanges] = useState<ChangeEntry[]>([])
+  const [dreamState, setDreamState] = useState<DreamState | null>(null)
+  const [dreaming, setDreaming] = useState(isDreaming())
   const [selected, setSelected] = useState<Selection>({ kind: 'overview' })
   const [text, setText] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [newPoint, setNewPoint] = useState('')
-  // Opened from Chat there is no Learn screen around to hand over the bank.
-  const [loaded, setLoaded] = useState<Point[]>([])
-  const points = given ?? loaded
+  const [points, setPoints] = useState<KnowledgePoint[]>([])
 
   useEffect(() => {
-    if (given) return
-    const store = createLearnStore(api)
-    void store.init().then(async () => setLoaded(await store.all()))
-  }, [api, given])
+    void learner().knowledge.points().then(setPoints)
+  }, [root])
 
   const reload = useCallback(async () => {
     setPages(await memory.points())
     setInbox((await memory.inbox()).reverse())
     setChanges(await memory.changelog(50))
+    setDreamState(await memory.dreamState())
   }, [memory])
 
   useEffect(() => {
@@ -56,14 +64,14 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
   }, [memory, selected, changes])
 
   const label = (selection: Selection): string => {
-    if (selection.kind === 'overview') return t('plugin.learn.memoryOverview')
-    if (selection.kind === 'profile') return t('plugin.learn.memoryProfile')
+    if (selection.kind === 'overview') return t('learner.memoryOverview')
+    if (selection.kind === 'profile') return t('learner.memoryProfile')
     return pages.find((page) => page.pointId === selection.pointId)?.name ?? selection.pointId ?? ''
   }
 
   const fileLabel = (file: string): string => {
-    if (file === 'MEMORY.md') return t('plugin.learn.memoryOverview')
-    if (file === 'profile.md') return t('plugin.learn.memoryProfile')
+    if (file === 'MEMORY.md') return t('learner.memoryOverview')
+    if (file === 'profile.md') return t('learner.memoryProfile')
     const id = file.replace(/^points\//, '').replace(/\.md$/, '')
     return pages.find((page) => page.pointId === id)?.name ?? points.find((point) => point.id === id)?.name ?? id
   }
@@ -93,9 +101,33 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
     setSelected({ kind: 'point', pointId: point.id })
   }
 
+  const sortNow = async (): Promise<void> => {
+    setDreaming(true)
+    try {
+      await runDream(true)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDreaming(false)
+      await reload()
+    }
+  }
+
+  const setPaused = async (paused: boolean): Promise<void> => {
+    await memory.saveDreamState({ ...(await memory.dreamState()), paused })
+    await reload()
+  }
+
+  const undoBatch = async (batch: string): Promise<void> => {
+    if (!window.confirm(t('learner.memoryConfirmUndoBatch'))) return
+    // Newest first, so each file ends up as it was before the run.
+    for (const change of changes.filter((entry) => entry.batch === batch)) await memory.undo(change)
+    await reload()
+  }
+
   const removePage = async (): Promise<void> => {
     if (selected.kind !== 'point' || !selected.pointId) return
-    if (!window.confirm(t('plugin.learn.memoryConfirmDelete', { name: label(selected) }))) return
+    if (!window.confirm(t('learner.memoryConfirmDelete', { name: label(selected) }))) return
     await memory.removePoint(selected.pointId, 'you')
     setSelected({ kind: 'overview' })
     await reload()
@@ -109,17 +141,17 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
   ]
   const statusLabel = (status: PointPage['status']): string =>
     status === 'settled'
-      ? t('plugin.learn.memorySettled')
+      ? t('learner.memorySettled')
       : status === 'archived'
-        ? t('plugin.learn.memoryArchived')
-        : t('plugin.learn.memoryActive')
+        ? t('learner.memoryArchived')
+        : t('learner.memoryActive')
   const byLabel = (by: string): string =>
-    by === 'you' ? t('plugin.learn.memoryByYou') : by === 'tutor' ? t('plugin.learn.memoryByTutor') : t('plugin.learn.memoryByDream')
+    by === 'you' ? t('learner.memoryByYou') : by === 'tutor' ? t('learner.memoryByTutor') : by === 'dream' ? t('learner.memoryByDream') : by.replace(/^plugin:/, '')
 
   return (
     <div className="plugin-page memory">
-      <h1>{t('plugin.learn.memory')}</h1>
-      <p className="plugin-page__lead">{t('plugin.learn.memoryLead')}</p>
+      <h1>{t('learner.memory')}</h1>
+      <p className="plugin-page__lead">{t('learner.memoryLead')}</p>
 
       <div className="memory__layout">
         <nav className="memory__list">
@@ -139,7 +171,7 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
           })}
           <div className="memory__new">
             <select className="plugin-select" value={newPoint} onChange={(event) => setNewPoint(event.target.value)}>
-              <option value="">{t('plugin.learn.memoryNewPage')}</option>
+              <option value="">{t('learner.memoryNewPage')}</option>
               {points
                 .filter((point) => !withPage.has(point.id))
                 .map((point) => (
@@ -149,7 +181,7 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                 ))}
             </select>
             <button type="button" className="plugin-button" disabled={!newPoint} onClick={() => void createPage()}>
-              {t('plugin.learn.memoryCreate')}
+              {t('learner.memoryCreate')}
             </button>
           </div>
         </nav>
@@ -160,11 +192,11 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
             {draft === null ? (
               <>
                 <button type="button" className="plugin-button" onClick={() => setDraft(text ?? '')}>
-                  {t('plugin.learn.memoryEdit')}
+                  {t('learner.memoryEdit')}
                 </button>
                 {selected.kind === 'point' && (
                   <button type="button" className="plugin-button" onClick={() => void removePage()}>
-                    {t('plugin.learn.memoryDelete')}
+                    {t('learner.memoryDelete')}
                   </button>
                 )}
               </>
@@ -174,7 +206,7 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                   {t('plugin.learn.save')}
                 </button>
                 <button type="button" className="plugin-button" onClick={() => setDraft(null)}>
-                  {t('plugin.learn.memoryCancel')}
+                  {t('learner.memoryCancel')}
                 </button>
               </>
             )}
@@ -190,10 +222,10 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
           ) : text ? (
             <pre className="memory__text">{text}</pre>
           ) : (
-            <p className="plugin-page__meta">{t('plugin.learn.memoryEmpty')}</p>
+            <p className="plugin-page__meta">{t('learner.memoryEmpty')}</p>
           )}
           <p className="plugin-page__meta">
-            {t('plugin.learn.memoryLimit', {
+            {t('learner.memoryLimit', {
               lines: selected.kind === 'point' ? 80 : selected.kind === 'profile' ? 40 : 60,
             })}
           </p>
@@ -201,10 +233,34 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
       </div>
 
       <section className="memory__section">
-        <h2 className="plugin-subtitle">{t('plugin.learn.memoryInbox')}</h2>
-        <p className="plugin-page__meta">{t('plugin.learn.memoryInboxLead')}</p>
+        <h2 className="plugin-subtitle">{t('learner.dream')}</h2>
+        <p className="plugin-page__meta">{t('learner.dreamLead')}</p>
+        <DreamStatus state={dreamState} locale={locale} />
+        <div className="memory__toolbar">
+          <button
+            type="button"
+            className="plugin-button plugin-button--primary"
+            disabled={dreaming}
+            onClick={() => void sortNow()}
+          >
+            {dreaming ? t('learner.dreamRunning') : t('learner.dreamNow')}
+          </button>
+          <label className="memory__check">
+            <input
+              type="checkbox"
+              checked={dreamState?.paused ?? false}
+              onChange={(event) => void setPaused(event.target.checked)}
+            />
+            {t('learner.dreamPause')}
+          </label>
+        </div>
+      </section>
+
+      <section className="memory__section">
+        <h2 className="plugin-subtitle">{t('learner.memoryInbox')}</h2>
+        <p className="plugin-page__meta">{t('learner.memoryInboxLead')}</p>
         {inbox.length === 0 ? (
-          <p className="plugin-page__meta">{t('plugin.learn.memoryInboxEmpty')}</p>
+          <p className="plugin-page__meta">{t('learner.memoryInboxEmpty')}</p>
         ) : (
           <ul className="memory__rows">
             {inbox.map((entry) => (
@@ -219,7 +275,7 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                   className="plugin-button"
                   onClick={() => void memory.forget(entry.id).then(reload)}
                 >
-                  {t('plugin.learn.memoryDelete')}
+                  {t('learner.memoryDelete')}
                 </button>
               </li>
             ))}
@@ -228,9 +284,9 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
       </section>
 
       <section className="memory__section">
-        <h2 className="plugin-subtitle">{t('plugin.learn.memoryChanges')}</h2>
+        <h2 className="plugin-subtitle">{t('learner.memoryChanges')}</h2>
         {changes.length === 0 ? (
-          <p className="plugin-page__meta">{t('plugin.learn.memoryChangesEmpty')}</p>
+          <p className="plugin-page__meta">{t('learner.memoryChangesEmpty')}</p>
         ) : (
           <ul className="memory__rows">
             {changes.map((change) => (
@@ -240,10 +296,10 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                   <summary>
                     {byLabel(change.by)} ·{' '}
                     {change.before === null
-                      ? t('plugin.learn.memoryCreated')
+                      ? t('learner.memoryCreated')
                       : change.after === null
-                        ? t('plugin.learn.memoryRemoved')
-                        : t('plugin.learn.memoryChanged')}{' '}
+                        ? t('learner.memoryRemoved')
+                        : t('learner.memoryChanged')}{' '}
                     {fileLabel(change.file)}
                     {change.reason ? ` · ${change.reason}` : ''}
                   </summary>
@@ -257,8 +313,13 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
                   className="plugin-button"
                   onClick={() => void memory.undo(change).then(reload)}
                 >
-                  {t('plugin.learn.memoryUndo')}
+                  {t('learner.memoryUndo')}
                 </button>
+                {change.batch && (
+                  <button type="button" className="plugin-button" onClick={() => void undoBatch(change.batch as string)}>
+                    {t('learner.memoryUndoBatch')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -269,3 +330,39 @@ export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points
 }
 
 
+
+/** Last run, its result, and when the next one is due. */
+function DreamStatus({ state, locale }: { state: DreamState | null; locale: 'en' | 'zh' }): JSX.Element {
+  const t = useT()
+  const last = state?.runs.at(-1)
+  const next = state ? nextRunAt(state) : null
+  const result = !last
+    ? t('learner.dreamNever')
+    : last.result === 'ok'
+      ? t('learner.dreamOk', { chats: last.chats, notes: last.notes, changes: last.changes })
+      : last.result === 'skipped'
+        ? t('learner.dreamSkipped', { reason: last.reason ?? '' })
+        : t('learner.dreamFailed', { reason: last.reason ?? '' })
+  return (
+    <ul className="memory__rows">
+      <li>
+        <span className="memory__when">{t('learner.dreamLast')}</span>
+        <span className="memory__what">
+          {last ? `${formatDateTime(locale, Date.parse(last.at))} · ` : ''}
+          {result}
+          {last && last.chars > 0 ? ` · ${t('learner.dreamChars', { n: last.chars })}` : ''}
+        </span>
+      </li>
+      <li>
+        <span className="memory__when">{t('learner.dreamNext')}</span>
+        <span className="memory__what">
+          {state?.paused
+            ? t('learner.dreamPaused')
+            : next && next.getTime() > Date.now()
+              ? formatDateTime(locale, next.getTime())
+              : t('learner.dreamSoon')}
+        </span>
+      </li>
+    </ul>
+  )
+}

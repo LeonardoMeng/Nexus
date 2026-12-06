@@ -22,6 +22,7 @@ export const PROFILE_FILE = 'profile.md'
 export const POINTS_DIR = 'points'
 export const INBOX_FILE = 'inbox.jsonl'
 export const CHANGELOG_FILE = 'changelog.jsonl'
+export const DREAM_FILE = 'dream.json'
 
 export type MemoryKind = 'overview' | 'profile' | 'point'
 export type PointStatus = 'active' | 'settled' | 'archived'
@@ -34,8 +35,8 @@ export const LIMITS: Record<MemoryKind, { lines: number; bytes: number }> = {
   point: { lines: 80, bytes: 8192 },
 }
 
-/** Who made a change: the person on the memory page, the tutor, or dreaming. */
-export type MemoryAuthor = 'you' | 'tutor' | 'dream'
+/** Who made a change: the person on the memory page, the tutor, dreaming, or a plugin (`plugin:learn`). */
+export type MemoryAuthor = 'you' | 'tutor' | 'dream' | `plugin:${string}`
 
 export interface PointPage {
   pointId: string
@@ -65,6 +66,32 @@ export interface ChangeEntry {
   before: string | null
   after: string | null
   reason?: string
+  /** Set on changes made together by one daily sorting run. */
+  batch?: string
+}
+
+/** One daily sorting run, as shown on the memory page. */
+export interface DreamRun {
+  at: string
+  result: 'ok' | 'skipped' | 'failed'
+  /** Why it was skipped or failed. */
+  reason?: string
+  batch?: string
+  chats: number
+  notes: number
+  changes: number
+  /** Characters sent to the model (a stand-in for cost). */
+  chars: number
+}
+
+export interface DreamState {
+  /** Last run that finished (ok). */
+  lastRunAt?: string
+  paused?: boolean
+  /** Conversation id → its `updatedAt` when last sorted. */
+  processed: Record<string, string>
+  /** Newest last; the last 20 are kept. */
+  runs: DreamRun[]
 }
 
 export interface MemoryHit {
@@ -235,21 +262,43 @@ export class MemoryStore {
   async save(
     kind: MemoryKind,
     text: string,
-    options: { by: MemoryAuthor; pointId?: string; reason?: string },
+    options: { by: MemoryAuthor; pointId?: string; reason?: string; batch?: string },
   ): Promise<ChangeEntry | null> {
     const file = MemoryStore.fileFor(kind, options.pointId)
-    let next = text.replace(/\r\n/g, '\n')
-    if (kind === 'point') {
-      const page = parsePointPage(next, options.pointId)
-      next = formatPointPage({ ...page, updated: this.today() }, page.body)
-    }
-    if (!next.endsWith('\n')) next += '\n'
+    const next = this.normalize(kind, text, options.pointId)
     const problems = validateMemory(kind, next, options.pointId)
     if (problems.length > 0) throw new Error(problems.join('; '))
     const before = await this.port.read(await this.path(file))
     if (before === next) return null
     await this.port.write(await this.path(file), next)
-    return this.log({ by: options.by, file, before, after: next, reason: options.reason })
+    return this.log({
+      by: options.by,
+      file,
+      before,
+      after: next,
+      ...(options.reason ? { reason: options.reason } : {}),
+      ...(options.batch ? { batch: options.batch } : {}),
+    })
+  }
+
+  /** What `save` would write: line endings, a final newline, a point page's date. */
+  normalize(kind: MemoryKind, text: string, pointId?: string): string {
+    let next = text.replace(/\r\n/g, '\n')
+    if (kind === 'point') {
+      const page = parsePointPage(next, pointId)
+      next = formatPointPage({ ...page, updated: this.today() }, page.body)
+    }
+    return next.endsWith('\n') ? next : `${next}\n`
+  }
+
+  /** Problems `save` would refuse with; empty when it would be written. */
+  check(kind: MemoryKind, text: string, pointId?: string): string[] {
+    try {
+      MemoryStore.fileFor(kind, pointId)
+    } catch (error) {
+      return [error instanceof Error ? error.message : String(error)]
+    }
+    return validateMemory(kind, this.normalize(kind, text, pointId), pointId)
   }
 
   /** Remove a point page (logged, so it can be put back). */
@@ -327,10 +376,32 @@ export class MemoryStore {
     return entry
   }
 
-  async forget(inboxId: string): Promise<void> {
+  async forget(...inboxIds: string[]): Promise<void> {
     const path = await this.path(INBOX_FILE)
-    const kept = (await this.inbox()).filter((entry) => entry.id !== inboxId)
+    const drop = new Set(inboxIds)
+    const kept = (await this.inbox()).filter((entry) => !drop.has(entry.id))
     await this.port.write(path, kept.map((entry) => `${JSON.stringify(entry)}\n`).join(''))
+  }
+
+  // -- daily sorting state ---------------------------------------------------
+
+  async dreamState(): Promise<DreamState> {
+    const raw = await this.port.read(await this.path(DREAM_FILE))
+    try {
+      const parsed = raw ? (JSON.parse(raw) as Partial<DreamState>) : {}
+      return {
+        ...parsed,
+        processed: parsed.processed ?? {},
+        runs: Array.isArray(parsed.runs) ? parsed.runs : [],
+      }
+    } catch {
+      return { processed: {}, runs: [] }
+    }
+  }
+
+  async saveDreamState(state: DreamState): Promise<void> {
+    const next = { ...state, runs: state.runs.slice(-20) }
+    await this.port.write(await this.path(DREAM_FILE), `${JSON.stringify(next, null, 2)}\n`)
   }
 
   // -- reading for the tutor -----------------------------------------------

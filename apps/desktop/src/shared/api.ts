@@ -138,8 +138,11 @@ export interface DesktopApi {
       grader: 'ai' | 'local'
       error?: string
     }>
-    /** One agent step: history in, one assistant turn (text and/or tool calls) out. */
-    chat(request: ChatRequest): Promise<ChatReply>
+    /**
+     * One agent step: history in, one assistant turn (text and/or tool calls)
+     * out. Uses the harness's model unless `scope` is `learn` (Learn's own).
+     */
+    chat(request: ChatRequest, scope?: 'agent' | 'learn'): Promise<ChatReply>
   }
   /** Conversations, kept on this machine (`~/.nexus/chats/`) per workspace. */
   chats: {

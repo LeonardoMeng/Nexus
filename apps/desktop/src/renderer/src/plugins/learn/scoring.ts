@@ -1,3 +1,5 @@
+import { MASTERY_ALPHA, updateMastery } from '../../learner/mastery.ts'
+
 /**
  * Review scheduling, kept in one place and readable end to end.
  *
@@ -22,8 +24,8 @@ export const WEIGHTS = {
   newPointBonus: 1.5,
   /** Share of the queue reserved for randomness, so order never freezes. */
   epsilon: 0.1,
-  /** How much one answer moves the mastery score (moving average). */
-  alpha: 0.3,
+  /** How much one answer moves the mastery score; the harness's constant, shown here for reference. */
+  alpha: MASTERY_ALPHA,
   /** Interval growth: mastery 1 → 1 + intervalGrowth days. */
   intervalGrowth: 4,
   /** Cap, so nothing disappears for months. */
@@ -93,11 +95,12 @@ export function isDue(point: PointStats & { dueAt: string | null }, now: number)
   return Number.isNaN(at) ? true : at <= now
 }
 
-/** Mastery after one answer scored 0–5. */
-export function updateMastery(mastery: number, score: number): number {
-  const normalised = Math.min(Math.max(score, 0), 5) / 5
-  return (1 - WEIGHTS.alpha) * mastery + WEIGHTS.alpha * normalised
-}
+/**
+ * Mastery after one answer scored 0–5. The harness owns mastery and applies
+ * the same rule when a review is reported; Learn uses it to preview the
+ * result during a session and to schedule the next review.
+ */
+export { updateMastery }
 
 /** Days until this point should come back. */
 export function nextIntervalDays(mastery: number): number {

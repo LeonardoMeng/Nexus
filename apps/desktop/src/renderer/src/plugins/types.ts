@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { DocStructure, HeadingItem, PageNode } from '@nl/core'
 import type { PageDocument, SearchHit } from '../../../shared/api'
+import type { LearnerApi } from '../learner/api.ts'
 import type { MessageKey } from '../../../shared/i18n'
 import type { HarnessContribution } from '../agent/registry.ts'
 
@@ -40,7 +41,17 @@ export interface PluginHostApi {
     current(): Promise<{ id: string; name: string }>
     rename(name: string): Promise<{ id: string; name: string }>
   }
-  ui: { notify(message: string): void }
+  /**
+   * The harness's learner model: knowledge points, mastery, weak points and
+   * memory. Plugins read it and report back what they observe; the harness
+   * owns it.
+   */
+  learner: LearnerApi
+  ui: {
+    notify(message: string): void
+    /** Open a harness page: the learner's records (Chat → Settings) or My memory. */
+    open(target: 'learner-settings' | 'memory'): void
+  }
 }
 
 export interface PluginScreen {
@@ -64,9 +75,4 @@ export interface PluginDefinition {
    * may call. Called once with the plugin's own host API.
    */
   harness?: (api: PluginHostApi) => HarnessContribution
-  /**
-   * A page showing what the plugin's agents remember about the person, for
-   * Chat's "Memory" entry. Rendered with the plugin's own host API.
-   */
-  MemoryView?: ComponentType<{ api: PluginHostApi }>
 }

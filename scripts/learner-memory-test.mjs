@@ -9,10 +9,10 @@ import {
   parsePointPage,
   pointTemplate,
   validateMemory,
-} from '../apps/desktop/src/renderer/src/plugins/learn/memory.ts'
-import { memoryTools } from '../apps/desktop/src/renderer/src/plugins/learn/memoryTools.ts'
+} from '../apps/desktop/src/renderer/src/learner/memory.ts'
+import { memoryTools } from '../apps/desktop/src/renderer/src/learner/memoryTools.ts'
 import { chatTools } from '../apps/desktop/src/renderer/src/agent/chatTools.ts'
-import { pointsInPlay } from '../apps/desktop/src/renderer/src/plugins/learn/harness.ts'
+import { pointsInPlay } from '../apps/desktop/src/renderer/src/learner/tutor.ts'
 import { buildSystem } from '../apps/desktop/src/renderer/src/agent/context.ts'
 
 const checks = []
@@ -155,20 +155,14 @@ chk('chat search newest first, skips tool rows', found.length === 2 && found[0].
 chk('chat search empty query', (await searchChats.run({ query: ' ' })).length === 0)
 
 // -- which points' pages go into the prompt
-const fakeStore = {
-  all: async () => [
-    { id: 'p1', name: 'Bayes rule', aliases: ['Bayes theorem'], topics: ['t1'] },
-    { id: 'p2', name: 'Variance', aliases: [], topics: ['t2'] },
-    { id: 'p3', name: 'Mean', aliases: [], topics: ['t1'] },
-  ],
-  allTopics: async () => [
-    { id: 't1', pageRel: 'prob.md' },
-    { id: 't2', pageRel: 'stats.md' },
-  ],
-}
-const inPlay = await pointsInPlay(fakeStore, 'prob.md', 'how does variance relate?')
+const bankPoints = [
+  { id: 'p1', name: 'Bayes rule', aliases: ['Bayes theorem'], topics: ['t1'] },
+  { id: 'p2', name: 'Variance', aliases: [], topics: ['t2'] },
+  { id: 'p3', name: 'Mean', aliases: [], topics: ['t1'] },
+]
+const inPlay = pointsInPlay(bankPoints, new Set(['p1', 'p3']), 'how does variance relate?')
 chk('points in play: named first, then the page', inPlay.join() === 'p2,p1,p3', inPlay.join())
-chk('points in play: no page, nothing named', (await pointsInPlay(fakeStore, null, 'hello')).length === 0)
+chk('points in play: no page, nothing named', pointsInPlay(bankPoints, new Set(), 'hello').length === 0)
 
 const failed = checks.filter(([, ok]) => !ok)
 for (const [name, ok, detail] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`)
