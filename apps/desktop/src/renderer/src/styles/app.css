@@ -4464,3 +4464,13 @@ button.chatstart__note:hover {
   font-size: var(--nb-font-small);
   color: var(--nb-color-text-faint);
 }
+
+.chatview__replay {
+  margin-left: auto;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__replay:hover:not(:disabled) {
+  color: var(--nb-color-text);
+}

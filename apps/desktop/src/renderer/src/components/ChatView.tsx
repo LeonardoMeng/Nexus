@@ -94,12 +94,10 @@ export function ChatView(): JSX.Element {
     await update({ ...current, entries, updatedAt: new Date().toISOString() })
   }
 
-  const send = async (): Promise<void> => {
-    const text = draft.trim()
-    if (!text || busyId || !agent) return
-    const base: Conversation = current
-    setDraft('')
-    setBusyId(base.id)
+  /** One message and the agent's answer, on `base`; returns the conversation after it. */
+  const ask = async (base: Conversation, text: string): Promise<Conversation> => {
+    const agent = agents.find((entry) => entry.id === base.agentId) ?? agents[0]
+    if (!agent) return base
 
     // Suggestions decided since the last message: tell the agent, once.
     const decided = base.entries.filter(
@@ -115,10 +113,11 @@ export function ChatView(): JSX.Element {
       ...base.entries.map((entry) => (decided.includes(entry as never) ? { ...entry, told: true } : entry)),
       { type: 'user', text },
     ]
-    const title = !base.pageRel && base.entries.length === 0 ? text.slice(0, 40) : base.title
+    const title = !base.pageRel && base.entries.length === 0 && base.title === t('chat.untitled') ? text.slice(0, 40) : base.title
     const stamp = () => new Date().toISOString()
     await update({ ...base, title, entries, updatedAt: stamp() })
 
+    let done: Conversation
     try {
       const page = base.pageRel ? await window.api.pages.read(base.pageRel) : null
       // The agent's plugin may add context of its own (Learn: what the tutor remembers).
@@ -156,11 +155,50 @@ export function ChatView(): JSX.Element {
           if (shown?.id === base.id) useChat.setState({ current: { ...shown, entries } })
         },
       })
-      await update({ ...base, title, entries, history: result.history, updatedAt: stamp() })
+      done = { ...base, title, entries, history: result.history, updatedAt: stamp() }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       entries = [...entries, { type: 'error', message }]
-      await update({ ...base, title, entries, updatedAt: stamp() })
+      done = { ...base, title, entries, updatedAt: stamp() }
+    }
+    await update(done)
+    return done
+  }
+
+  const send = async (): Promise<void> => {
+    const text = draft.trim()
+    if (!text || busyId || !agent) return
+    setDraft('')
+    setBusyId(current.id)
+    try {
+      await ask(current, text)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  /**
+   * Ask this conversation's questions again, in a new conversation, with the
+   * current instructions, tools and memory: to see how the tutor answers now.
+   */
+  const replay = async (): Promise<void> => {
+    const questions = current.entries.flatMap((entry) => (entry.type === 'user' ? [entry.text] : []))
+    if (busyId || questions.length === 0) return
+    if (!window.confirm(t('chat.replayConfirm', { n: questions.length }))) return
+    const now = new Date().toISOString()
+    let copy: Conversation = {
+      ...current,
+      id: crypto.randomUUID(),
+      title: t('chat.replayTitle', { title: current.title }),
+      createdAt: now,
+      updatedAt: now,
+      history: [],
+      entries: [],
+    }
+    useChat.setState({ current: copy, view: 'chat' })
+    setBusyId(copy.id)
+    try {
+      for (const text of questions) copy = await ask(copy, text)
     } finally {
       setBusyId(null)
     }
@@ -198,6 +236,15 @@ export function ChatView(): JSX.Element {
                 </button>
               )}
               {agent && <span className="plugin-page__meta">{t('chat.withAgent', { name: t(agent.titleKey) })}</span>}
+              <button
+                type="button"
+                className="chatview__replay"
+                disabled={!!busyId}
+                title={t('chat.replayHint')}
+                onClick={() => void replay()}
+              >
+                {t('chat.replay')}
+              </button>
             </div>
 
             {!agent && <p className="plugin-page__meta">{t('chat.noAgents')}</p>}
