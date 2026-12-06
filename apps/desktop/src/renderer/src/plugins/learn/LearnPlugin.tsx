@@ -12,6 +12,7 @@ import { QuestionsPanel } from './QuestionsPanel'
 import { DashboardPanel } from './DashboardPanel'
 import { ImportDialog } from './ImportDialog'
 import { RecordsSection } from './RecordsSection'
+import { MemoryPanel } from './MemoryPanel'
 
 export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: string }): JSX.Element {
   const t = useT()
@@ -81,6 +82,8 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
       </div>
     )
   }
+
+  if (screen === 'memory') return <MemoryPanel api={api} points={points} />
 
   if (screen === 'dashboard') {
     // Someone else's progress is here and you have none: offer to take it over.

@@ -617,3 +617,44 @@ v1 的进度写在共享文件里。第一次打开时，进度搬到**当前用
 ## 不提交我的记录
 
 设置页的开关在 `users/<userId>/` 里写一个内容为 `*` 的 `.gitignore`。默认关（即默认提交）。已经提交过的记录仍在 git 历史里。
+
+# v0.8 · 导师的记忆（A3：读记忆，已实现）
+
+设计见架构草案的"记忆设计"一节。A3 只做"读"和手动管理；每天的整理（做梦）在 A3.5。
+
+## 文件
+
+都在 `users/<userId>/memory/` 下，跟着 git 走；"不提交我的记录"同样覆盖它们。继承别人的记录时**不复制**记忆。
+
+| 文件 | 内容 | 上限 |
+|---|---|---|
+| `MEMORY.md` | 总览，每次对话都带上 | 60 行 / 4KB |
+| `profile.md` | 学习画像：偏好、习惯 | 40 行 / 4KB |
+| `points/<pointId>.md` | 每个知识点一页：卡点、误解、对你有效的讲法 | 80 行 / 8KB |
+| `inbox.jsonl` | 导师在对话里用 `remember` 记下、还没整理的事实 | — |
+| `changelog.jsonl` | 每次改动：谁、哪个文件、前后内容、理由 | — |
+
+知识点页有 front matter：`point`、`name`、`status`（`active` / `settled` / `archived`）、`updated`。保存前由代码校验格式和上限，不通过就不写。只记从笔记和复习记录里推不出来的内容；掌握度和复习时间仍在 `state.json`。
+
+插件数据路径上限从 4 段放宽到 5 段（`users/<id>/memory/points/<x>.md`）。
+
+## 进入对话
+
+`HarnessContribution.context` 是插件给自己 agent 的提示词片段。Learn 的实现：总览 + 画像 + "相关知识点"的页面（消息里点名的知识点在前，当前页面主题下的知识点在后，最多 12 个），前面带一句"可能过时、以学习者现在说的为准"。`archived` 不放，`settled` 只放一行。整段不超过上下文预算的 10%。
+
+## 工具
+
+| 工具 | 归属 | 作用 |
+|---|---|---|
+| `recall` | Learn | 读若干知识点的记忆页 |
+| `search_memory` | Learn | 在所有记忆文件和 inbox 里按词搜索 |
+| `remember` | Learn | 往 inbox 记一条（唯一的写入；不改记忆页） |
+| `search_chats` | 宿主 | 在本工作区以前的对话里按词搜索（只看用户和导师的话） |
+
+## 我的记忆
+
+Chat 左侧栏和 Learn 菜单里都有"我的记忆"（同一个页面，插件通过 `PluginDefinition.MemoryView` 提供）：左侧列出总览、画像和各知识点页，右侧查看和编辑；可以为题库里的知识点新建页面、删除页面；下面是待整理的笔记（可删）和改动记录（每条可撤销，撤销本身也记一条）。
+
+## 测试
+
+`npm run test:memory`（`scripts/learn-memory-test.mjs`）：格式和上限、保存与改动记录、撤销、inbox、搜索、提示词片段与预算、`archived`/`settled` 的处理、相关知识点的选取、`search_chats`。

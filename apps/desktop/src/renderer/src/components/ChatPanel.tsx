@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import type { JSX } from 'react'
 import { findPage } from '@nl/core'
-import { ChatPlusIcon, ChatIcon, GearIcon } from './Icons'
+import { BookOpenIcon, ChatPlusIcon, ChatIcon, GearIcon } from './Icons'
+import { PLUGINS } from '../plugins/registry'
 import { useT } from '../i18n'
 import { useApp } from '../store'
 import { harness } from '../agent/registry.ts'
@@ -23,6 +24,8 @@ export function ChatPanel(): JSX.Element {
   const open = useChat((state) => state.open)
   const remove = useChat((state) => state.remove)
   const showSettings = useChat((state) => state.showSettings)
+  const showMemory = useChat((state) => state.showMemory)
+  const hasMemory = PLUGINS.some((plugin) => plugin.MemoryView)
   const activeRel = useApp((state) => state.activeRel)
   const pages = useApp((state) => state.pages)
 
@@ -49,6 +52,16 @@ export function ChatPanel(): JSX.Element {
         <GearIcon size={16} />
         <span>{t('chat.settings')}</span>
       </button>
+      {hasMemory && (
+        <button
+          className={`chatpanel__row${view === 'memory' ? ' is-active' : ''}`}
+          type="button"
+          onClick={showMemory}
+        >
+          <BookOpenIcon size={16} />
+          <span>{t('chat.memory')}</span>
+        </button>
+      )}
 
       <div className="sidebar__section chatpanel__label">{t('chat.recent')}</div>
 

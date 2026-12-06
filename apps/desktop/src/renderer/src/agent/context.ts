@@ -31,6 +31,8 @@ export function truncate(text: string, maxChars: number): string {
 export interface ContextParts {
   /** The agent's role and method (a skill). */
   skill: string
+  /** What the agent's plugin adds (e.g. memory about the learner), already within its share. */
+  extra?: string
   /** The page being discussed, if any. */
   page?: { relPath: string; title: string; markdown: string } | null
   /** Language the agent must reply in. */
@@ -38,13 +40,18 @@ export interface ContextParts {
   budget: AgentBudget
 }
 
+/** Share of the context budget a plugin's own context (memory) may take. */
+export const EXTRA_SHARE = 0.1
+
 /**
- * The system prompt: skill, then the page, then the rules every agent follows.
- * The page gets at most half the context budget; the agent can read more of
- * it with tools.
+ * The system prompt: skill, then what the agent's plugin adds (memory), then
+ * the page, then the rules every agent follows. The plugin part gets at most a
+ * tenth of the context budget and the page at most half; the agent can read
+ * more of either with tools.
  */
-export function buildSystem({ skill, page, language, budget }: ContextParts): string {
+export function buildSystem({ skill, extra, page, language, budget }: ContextParts): string {
   const parts = [skill.trim()]
+  if (extra?.trim()) parts.push(truncate(extra.trim(), Math.floor(budget.maxContextChars * EXTRA_SHARE)))
   if (page) {
     parts.push(
       [
