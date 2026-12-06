@@ -21,6 +21,7 @@ export const PLUGINS: PluginDefinition[] = [
       { id: 'mistakes', titleKey: 'plugin.learn.mistakes', groupKey: 'plugin.learn.review' },
       { id: 'topics', titleKey: 'plugin.learn.topicsMenu' },
       { id: 'points', titleKey: 'plugin.learn.points' },
+      { id: 'memory', titleKey: 'plugin.learn.memory' },
       { id: 'settings', titleKey: 'plugin.learn.settings' },
     ],
     View: LearnPlugin,

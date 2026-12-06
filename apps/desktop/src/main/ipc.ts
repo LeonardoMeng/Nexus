@@ -112,7 +112,7 @@ export function registerIpc(): void {
   }
 
   /**
-   * A path inside the plugin's directory: one to four segments separated by
+   * A path inside the plugin's directory: one to five segments separated by
    * `/`, each a plain name that does not start with a dot. That keeps a plugin
    * out of its neighbours' data and out of hidden files.
    */
@@ -121,7 +121,7 @@ export function registerIpc(): void {
     const segments = path.split('/')
     if (
       segments.length === 0 ||
-      segments.length > 4 ||
+      segments.length > 5 ||
       segments.some((part) => !SEGMENT.test(part) || part.startsWith('.'))
     ) {
       throw new Error('invalid file name')

@@ -3937,3 +3937,127 @@ body.is-resizing {
   font-size: var(--nb-font-small);
   color: var(--nb-color-text-muted);
 }
+
+/* Learn: "My memory" — a list of memory files beside the selected one. */
+.memory__layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: 20px;
+  margin: 16px 0 24px;
+}
+
+.memory__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.memory__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--nb-radius-md);
+  background: none;
+  font-size: var(--nb-font-ui);
+  color: var(--nb-color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.memory__item:hover,
+.memory__item.is-active {
+  background: var(--nb-color-bg-secondary);
+}
+
+.memory__status {
+  margin-left: 8px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.memory__new {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.memory__new .plugin-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.memory__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.memory__toolbar .plugin-subtitle {
+  flex: 1;
+  margin: 0;
+}
+
+.memory__text,
+.memory__diff pre {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--nb-color-border);
+  border-radius: var(--nb-radius-md);
+  font-size: var(--nb-font-small);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--nb-color-text);
+}
+
+.memory__editor {
+  width: 100%;
+  min-height: 360px;
+  margin: 12px 0;
+  font-family: var(--nb-font-mono);
+}
+
+.memory__error {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-danger);
+}
+
+.memory__section {
+  margin-top: 24px;
+}
+
+.memory__rows {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory__rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--nb-color-border);
+  font-size: var(--nb-font-ui);
+  color: var(--nb-color-text);
+}
+
+.memory__when {
+  flex: none;
+  width: 140px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.memory__what {
+  flex: 1;
+  min-width: 0;
+}
+
+.memory__diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

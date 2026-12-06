@@ -27,7 +27,7 @@ export interface PluginHostApi {
   data: {
     /** Files at the top of the plugin's directory, or of `dir` when given. */
     list(dir?: string): Promise<string[]>
-    /** `file` may be a path of up to four segments (`users/<id>/state.json`). */
+    /** `file` may be a path of up to five segments (`users/<id>/memory/points/<x>.md`). */
     read(file: string): Promise<string | null>
     write(file: string, contents: string): Promise<void>
     remove(file: string): Promise<void>

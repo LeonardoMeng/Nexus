@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 import { findPage } from '@nl/core'
 import { useApp } from '../store'
 import { useT } from '../i18n'
-import { buildSystem } from '../agent/context.ts'
+import { buildSystem, EXTRA_SHARE } from '../agent/context.ts'
 import { runTurn } from '../agent/loop.ts'
 import { harness } from '../agent/registry.ts'
 import { useChat } from '../agent/chatState.ts'
@@ -25,7 +25,7 @@ export function ChatView(): JSX.Element {
   const locale = useApp((state) => state.locale)
   const activeRel = useApp((state) => state.activeRel)
   const pages = useApp((state) => state.pages)
-  const { agents, tools } = useMemo(() => harness(), [])
+  const { agents, tools, contexts } = useMemo(() => harness(), [])
   const [draft, setDraft] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
@@ -69,8 +69,19 @@ export function ChatView(): JSX.Element {
 
     try {
       const page = base.pageRel ? await window.api.pages.read(base.pageRel) : null
+      // The agent's plugin may add context of its own (Learn: what the tutor remembers).
+      const provider = contexts.get(agent.pluginId)
+      const extra = provider
+        ? await provider({
+            agentId: agent.id,
+            pageRel: base.pageRel,
+            userText: text,
+            maxChars: Math.floor(budget.maxContextChars * EXTRA_SHARE),
+          }).catch(() => '')
+        : ''
       const system = buildSystem({
         skill: agent.skill,
+        extra,
         page: page ? { relPath: base.pageRel as string, title: page.title, markdown: page.markdown } : null,
         language: locale === 'zh' ? 'zh' : 'en',
         budget,

@@ -29,6 +29,10 @@ main/llm.ts chatWithModel    一次请求 → 一个 assistant 回合；key 只�
 
 **插件不拥有对话界面，也不共享 harness 的设置**。插件通过 harness 贡献 agent 和工具；learn 的判分用它自己的模型配置（学习 → 设置），Chat 用 harness 的（Chat → 设置）。插件声明 `harness(api) => { agents, tools }`，宿主在 Chat 里列出 agent、把所有工具汇总给循环。learn 的管理页（看板、题库、知识点…）仍在左栏的学习入口里。
 
+## 插件的上下文
+
+插件除了 agents 和 tools，还可以给 `context(input)`：为**自己的** agent 在系统提示里加一段（Learn 用它放导师的记忆）。顺序是 skill → 插件上下文 → 当前页面 → 规则；插件上下文最多占上下文预算的 10%，页面最多一半。宿主另有 `search_chats`，在本工作区以前的对话里搜索。
+
 ## 模型适配
 
 | Provider | 工具调用 | 说明 |
