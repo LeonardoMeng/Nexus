@@ -22,6 +22,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
     user,
     others,
     hasOwnProgress,
+    weak,
     reload,
   } = useLearn(api)
   const setScreen = useApp((state) => state.setPluginScreen)
@@ -234,6 +235,7 @@ export function LearnPlugin({ api, screen }: { api: PluginHostApi; screen: strin
       questions={questions}
       topics={storedTopics}
       scope={practiceTopicId}
+      weak={weak}
       limit={settings?.dailyLimit ?? 20}
       onFinished={async (updatedPoints, updatedQuestions, logs) => {
         if (updatedPoints.length > 0) await store.upsert(updatedPoints)

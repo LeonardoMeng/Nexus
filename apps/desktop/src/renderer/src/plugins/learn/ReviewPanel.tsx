@@ -1,3 +1,4 @@
+import type { WeakPoint } from '../../learner/types.ts'
 import { useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import { useT } from '../../i18n'
@@ -32,6 +33,7 @@ export function ReviewPanel({
   topics,
   scope,
   limit,
+  weak,
   onFinished,
   onAdopt,
 }: {
@@ -40,6 +42,8 @@ export function ReviewPanel({
   topics: StoredTopic[]
   scope: string | null
   limit: number
+  /** Asked first (see pickQuestionQueue). */
+  weak: WeakPoint[]
   onFinished: (updatedPoints: Point[], updatedQuestions: Question[], logs: ReviewLog[]) => Promise<void>
   /** Persist an adopted suggestion (the question with a new reference). */
   onAdopt: (question: Question) => Promise<void>
@@ -61,13 +65,13 @@ export function ReviewPanel({
     [topics],
   )
   const due = useMemo(
-    () => pickQuestionQueue(questions, points, { scope, limit: 999 }).length,
-    [questions, points, scope],
+    () => pickQuestionQueue(questions, points, { scope, limit: 999, weak }).length,
+    [questions, points, scope, weak],
   )
   const bankEmpty = questions.length === 0
 
   const begin = () => {
-    const picked = pickQuestionQueue(questions, points, { scope, limit })
+    const picked = pickQuestionQueue(questions, points, { scope, limit, weak })
     setQueue(picked)
     setAnswers({})
     setMarked([])

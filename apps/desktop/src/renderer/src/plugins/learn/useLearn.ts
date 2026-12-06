@@ -3,6 +3,7 @@ import type { PluginHostApi } from '../types'
 import type { PointStore } from './store.ts'
 import { createLearnStore } from './storeFactory.ts'
 import type { Topic } from './topics.ts'
+import type { WeakPoint } from '../../learner/types.ts'
 import type {
   LearnSettings,
   LearnUser,
@@ -29,6 +30,8 @@ export interface LearnState {
   hasOwnProgress: boolean
   /** Whether the current person's records are kept out of git. */
   isPrivate: boolean
+  /** The harness's weak points (misconceptions, recent mistakes, low mastery); practice asks these first. */
+  weak: WeakPoint[]
   loading: boolean
   reload: () => Promise<void>
   /** Re-reads the workspace and returns the fresh values (state may lag). */
@@ -53,6 +56,7 @@ export function useLearn(api: PluginHostApi): LearnState {
   const [others, setOthers] = useState<OtherLearner[]>([])
   const [hasOwnProgress, setHasOwnProgress] = useState(false)
   const [isPrivate, setIsPrivate] = useState(false)
+  const [weak, setWeak] = useState<WeakPoint[]>([])
 
   const reload = async (): Promise<void> => {
     await store.init()
@@ -70,6 +74,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     setOthers(await store.otherLearners())
     setHasOwnProgress(await store.hasOwnProgress())
     setIsPrivate(await store.isPrivate())
+    setWeak(await api.learner.weakPoints({ limit: 200 }).catch(() => []))
     setLoading(false)
   }
 
@@ -105,6 +110,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     others,
     hasOwnProgress,
     isPrivate,
+    weak,
     loading,
     reload,
     scan,
