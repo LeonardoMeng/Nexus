@@ -1,3 +1,4 @@
+import type { AgentBudget, ChatReply, ChatRequest, Conversation, ConversationSummary } from './agent'
 import type { DocStructure, HeadingItem, PageFrontmatter, PageNode } from '@nl/core'
 import type { Keymap } from './commands'
 import type { Locale } from './i18n'
@@ -105,18 +106,27 @@ export interface DesktopApi {
     ): Promise<{ ok: boolean; message: string }>
     setRemote(url: string): Promise<{ ok: boolean; message: string }>
   }
+  /**
+   * Model settings, in two independent sets: `agent` (the harness: Chat and
+   * every agent) and `learn` (the Learn plugin's grading).
+   */
   llm: {
-    config(): Promise<{
+    config(scope: 'agent' | 'learn'): Promise<{
       provider: 'deepseek' | 'openai' | 'anthropic' | 'google'
       model: string
       hasKey: boolean
+      budget: AgentBudget
       path: string
     }>
-    save(patch: {
+    save(
+      scope: 'agent' | 'learn',
+      patch: {
       provider?: 'deepseek' | 'openai' | 'anthropic' | 'google'
       model?: string
       apiKey?: string
-    }): Promise<{ provider: string; model: string; hasKey: boolean }>
+      budget?: Partial<AgentBudget>
+    },
+    ): Promise<{ provider: string; model: string; hasKey: boolean; budget: AgentBudget }>
     grade(request: {
       prompt: string
       reference: string
@@ -128,6 +138,15 @@ export interface DesktopApi {
       grader: 'ai' | 'local'
       error?: string
     }>
+    /** One agent step: history in, one assistant turn (text and/or tool calls) out. */
+    chat(request: ChatRequest): Promise<ChatReply>
+  }
+  /** Conversations, kept on this machine (`~/.nexus/chats/`) per workspace. */
+  chats: {
+    list(): Promise<ConversationSummary[]>
+    read(id: string): Promise<Conversation | null>
+    save(chat: Conversation): Promise<void>
+    remove(id: string): Promise<void>
   }
   /** Per-plugin storage under `<workspace>/.nexus/plugins/<id>/`. */
   plugins: {

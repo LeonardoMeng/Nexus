@@ -8,6 +8,7 @@ export function createPluginApi(pluginId: string): PluginHostApi {
       read: (relPath) => window.api.pages.read(relPath),
       outline: (relPath) => window.api.pages.outline(relPath),
       structure: (relPath) => window.api.pages.structure(relPath),
+      search: (query) => window.api.search(query),
     },
     data: {
       list: (dir) =>

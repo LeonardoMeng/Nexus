@@ -290,6 +290,10 @@ kbd {
   background: var(--nb-color-hover);
 }
 
+.chatpanel__row.is-active {
+  background: var(--nb-color-active);
+}
+
 .chatpanel__row svg {
   color: var(--nb-color-text-muted);
 }
@@ -2788,6 +2792,112 @@ body.is-resizing {
   border-bottom: 1px solid var(--nb-color-border);
   font-size: var(--nb-font-size);
   color: var(--nb-color-text);
+}
+
+/* Chat: a log with collapsible tool rows. */
+.chatview__log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.chatview__msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: var(--nb-radius-md);
+  font-size: var(--nb-font-size);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--nb-color-text);
+}
+
+.chatview__msg--user {
+  align-self: flex-end;
+  background: var(--nb-color-bg-secondary);
+}
+
+.chatview__msg--assistant {
+  align-self: flex-start;
+  border: 1px solid var(--nb-color-border);
+}
+
+.chatview__tool {
+  align-self: flex-start;
+  max-width: 85%;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.chatview__tool.is-failed summary {
+  color: var(--nb-color-text-faint);
+  text-decoration: line-through;
+}
+
+.chatview__tool pre {
+  margin: 6px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chatview__notice {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.chatview__composer textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+.chatview__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 16px;
+}
+
+.chatview__page {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+  text-decoration: underline;
+}
+
+.chatpanel__empty {
+  padding: 4px 7px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatpanel__chat {
+  cursor: pointer;
+}
+
+.chatpanel__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatpanel__remove {
+  visibility: hidden;
+  color: var(--nb-color-text-faint);
+}
+
+.chatpanel__chat:hover .chatpanel__remove {
+  visibility: visible;
 }
 
 .plugin-textarea {

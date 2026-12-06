@@ -2,13 +2,22 @@ import { app, safeStorage } from 'electron'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import {
+  DEFAULT_BUDGET,
+  type AgentBudget,
+  type ChatMessage,
+  type ChatReply,
+  type ChatRequest,
+  type ToolCall,
+} from '../shared/agent'
 
 /**
- * Language-model settings and grading.
+ * Model settings: provider, model, key (and, for the harness, a budget).
  *
- * The key lives in `~/.nexus/.learn/config.json`, encrypted with the OS
- * keychain (`safeStorage`) — never in the workspace, where a commit would
- * publish it.
+ * Two independent sets: the harness's in `~/.nexus/agent/config.json` and the
+ * Learn plugin's in `~/.nexus/.learn/config.json`. Both belong to this
+ * machine — never the workspace, where a commit would publish the key. Keys
+ * are encrypted with the OS keychain (`safeStorage`).
  */
 export type LlmProvider = 'deepseek' | 'openai' | 'anthropic' | 'google'
 
@@ -17,12 +26,14 @@ export interface LlmConfig {
   model: string
   /** Whether a key is stored; the key itself never leaves the main process. */
   hasKey: boolean
+  budget: AgentBudget
 }
 
 interface StoredConfig {
   provider?: LlmProvider
   model?: string
   apiKey?: string
+  budget?: Partial<AgentBudget>
 }
 
 const DEFAULT_MODEL: Record<LlmProvider, string> = {
@@ -32,14 +43,38 @@ const DEFAULT_MODEL: Record<LlmProvider, string> = {
   google: 'gemini-2.0-flash',
 }
 
-function configPath(): string {
-  return join(homedir(), '.nexus', '.learn', 'config.json')
+/**
+ * Whose settings: the harness (Chat and every agent) or the Learn plugin
+ * (grading). They are separate on purpose — a plugin talks to the harness but
+ * does not share its settings.
+ */
+export type LlmScope = 'agent' | 'learn'
+
+function configDir(scope: LlmScope): string {
+  return scope === 'agent' ? join(homedir(), '.nexus', 'agent') : join(homedir(), '.nexus', '.learn')
 }
 
-async function readStored(): Promise<StoredConfig> {
+function configPath(scope: LlmScope): string {
+  return join(configDir(scope), 'config.json')
+}
+
+async function readStored(scope: LlmScope): Promise<StoredConfig> {
   try {
-    return JSON.parse(await readFile(configPath(), 'utf8')) as StoredConfig
+    return JSON.parse(await readFile(configPath(scope), 'utf8')) as StoredConfig
   } catch {
+    // The harness had no settings of its own before: start it from a one-time
+    // copy of Learn's, so an existing key keeps working. After that they are
+    // independent files.
+    if (scope === 'agent') {
+      try {
+        const raw = await readFile(configPath('learn'), 'utf8')
+        await mkdir(configDir('agent'), { recursive: true })
+        await writeFile(configPath('agent'), raw, { mode: 0o600 })
+        return JSON.parse(raw) as StoredConfig
+      } catch {
+        return {}
+      }
+    }
     return {}
   }
 }
@@ -54,27 +89,45 @@ function decrypt(value: string | undefined): string | null {
   }
 }
 
-export async function readLlmConfig(): Promise<LlmConfig> {
-  const stored = await readStored()
+function clampBudget(budget: Partial<AgentBudget> | undefined): AgentBudget {
+  const pick = (value: unknown, fallback: number, min: number, max: number) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, Math.round(value)))
+      : fallback
+  return {
+    maxToolCallsPerTurn: pick(budget?.maxToolCallsPerTurn, DEFAULT_BUDGET.maxToolCallsPerTurn, 1, 50),
+    maxContextChars: pick(budget?.maxContextChars, DEFAULT_BUDGET.maxContextChars, 2000, 400000),
+    maxTurnsPerSession: pick(budget?.maxTurnsPerSession, DEFAULT_BUDGET.maxTurnsPerSession, 1, 500),
+  }
+}
+
+export async function readLlmConfig(scope: LlmScope): Promise<LlmConfig> {
+  const stored = await readStored(scope)
   const provider = stored.provider ?? 'deepseek'
   return {
     provider,
     model: stored.model ?? DEFAULT_MODEL[provider],
     hasKey: decrypt(stored.apiKey) !== null,
+    budget: clampBudget(stored.budget),
   }
 }
 
-export async function writeLlmConfig(patch: {
+export async function writeLlmConfig(
+  scope: LlmScope,
+  patch: {
   provider?: LlmProvider
   model?: string
   apiKey?: string
-}): Promise<LlmConfig> {
-  const stored = await readStored()
+  budget?: Partial<AgentBudget>
+  },
+): Promise<LlmConfig> {
+  const stored = await readStored(scope)
   const provider = patch.provider ?? stored.provider ?? 'deepseek'
   const next: StoredConfig = {
     provider,
     model: patch.model ?? stored.model ?? DEFAULT_MODEL[provider],
     apiKey: stored.apiKey,
+    budget: clampBudget({ ...stored.budget, ...patch.budget }),
   }
 
   if (patch.apiKey !== undefined) {
@@ -84,9 +137,9 @@ export async function writeLlmConfig(patch: {
     }
   }
 
-  await mkdir(join(homedir(), '.nexus', '.learn'), { recursive: true })
-  await writeFile(configPath(), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
-  return readLlmConfig()
+  await mkdir(configDir(scope), { recursive: true })
+  await writeFile(configPath(scope), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+  return readLlmConfig(scope)
 }
 
 export interface GradingRequest {
@@ -217,7 +270,8 @@ function parseReply(text: string): { score?: number; feedback?: string; revisedR
  * the session.
  */
 export async function gradeWithModel(request: GradingRequest): Promise<GradingResult> {
-  const stored = await readStored()
+  // Grading belongs to the Learn plugin and uses its own model settings.
+  const stored = await readStored('learn')
   const provider = stored.provider ?? 'deepseek'
   const model = stored.model ?? DEFAULT_MODEL[provider]
   const apiKey = decrypt(stored.apiKey)
@@ -251,9 +305,207 @@ export async function gradeWithModel(request: GradingRequest): Promise<GradingRe
   }
 }
 
+/** Turns a JSON string of tool arguments into an object; bad JSON becomes `{}`. */
+function parseArgs(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object') return raw as Record<string, unknown>
+  if (typeof raw !== 'string' || !raw.trim()) return {}
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** OpenAI-compatible wire format (OpenAI, DeepSeek). */
+function toOpenAiMessages(system: string, messages: ChatMessage[]): unknown[] {
+  const out: unknown[] = [{ role: 'system', content: system }]
+  for (const message of messages) {
+    if (message.role === 'user') out.push({ role: 'user', content: message.content })
+    else if (message.role === 'assistant') {
+      out.push({
+        role: 'assistant',
+        content: message.content || null,
+        ...(message.toolCalls?.length
+          ? {
+              tool_calls: message.toolCalls.map((call) => ({
+                id: call.id,
+                type: 'function',
+                function: { name: call.name, arguments: JSON.stringify(call.input) },
+              })),
+            }
+          : {}),
+      })
+    } else {
+      out.push({ role: 'tool', tool_call_id: message.toolCallId, content: message.content })
+    }
+  }
+  return out
+}
+
+/**
+ * Anthropic wire format: tool results travel as `tool_result` blocks in a user
+ * turn, and consecutive results must share one user turn.
+ */
+function toAnthropicMessages(messages: ChatMessage[]): unknown[] {
+  const out: { role: 'user' | 'assistant'; content: unknown[] }[] = []
+  const push = (role: 'user' | 'assistant', block: unknown) => {
+    const last = out.at(-1)
+    if (last && last.role === role) last.content.push(block)
+    else out.push({ role, content: [block] })
+  }
+  for (const message of messages) {
+    if (message.role === 'user') push('user', { type: 'text', text: message.content })
+    else if (message.role === 'assistant') {
+      if (message.content) push('assistant', { type: 'text', text: message.content })
+      for (const call of message.toolCalls ?? []) {
+        push('assistant', { type: 'tool_use', id: call.id, name: call.name, input: call.input })
+      }
+    } else {
+      push('user', { type: 'tool_result', tool_use_id: message.toolCallId, content: message.content })
+    }
+  }
+  return out
+}
+
+async function chatProvider(
+  provider: LlmProvider,
+  model: string,
+  apiKey: string,
+  request: ChatRequest,
+): Promise<ChatReply> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 60000)
+  const maxTokens = request.maxTokens ?? 1200
+  try {
+    if (provider === 'anthropic') {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: maxTokens,
+          system: request.system,
+          messages: toAnthropicMessages(request.messages),
+          ...(request.tools.length
+            ? {
+                tools: request.tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  input_schema: tool.parameters,
+                })),
+              }
+            : {}),
+        }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
+      const data = (await response.json()) as {
+        content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[]
+        usage?: { input_tokens?: number; output_tokens?: number }
+      }
+      const blocks = data.content ?? []
+      const toolCalls: ToolCall[] = blocks
+        .filter((block) => block.type === 'tool_use')
+        .map((block) => ({ id: block.id ?? '', name: block.name ?? '', input: parseArgs(block.input) }))
+      return {
+        ok: true,
+        message: {
+          role: 'assistant',
+          content: blocks
+            .filter((block) => block.type === 'text')
+            .map((block) => block.text ?? '')
+            .join(''),
+          toolCalls,
+        },
+        usage: {
+          inputTokens: data.usage?.input_tokens ?? 0,
+          outputTokens: data.usage?.output_tokens ?? 0,
+        },
+      }
+    }
+
+    if (provider === 'google') {
+      throw new Error('Tool calling is not supported for Google yet; choose DeepSeek, OpenAI or Anthropic.')
+    }
+
+    const base = provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.deepseek.com'
+    const response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        messages: toOpenAiMessages(request.system, request.messages),
+        ...(request.tools.length
+          ? {
+              tools: request.tools.map((tool) => ({
+                type: 'function',
+                function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+              })),
+            }
+          : {}),
+      }),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
+    const data = (await response.json()) as {
+      choices?: {
+        message?: {
+          content?: string | null
+          tool_calls?: { id: string; function?: { name?: string; arguments?: string } }[]
+        }
+      }[]
+      usage?: { prompt_tokens?: number; completion_tokens?: number }
+    }
+    const message = data.choices?.[0]?.message
+    return {
+      ok: true,
+      message: {
+        role: 'assistant',
+        content: message?.content ?? '',
+        toolCalls: (message?.tool_calls ?? []).map((call) => ({
+          id: call.id,
+          name: call.function?.name ?? '',
+          input: parseArgs(call.function?.arguments),
+        })),
+      },
+      usage: {
+        inputTokens: data.usage?.prompt_tokens ?? 0,
+        outputTokens: data.usage?.completion_tokens ?? 0,
+      },
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * One step of an agent conversation: the whole history in, one assistant turn
+ * out. Failures come back as `ok: false` with a reason instead of throwing, so
+ * the loop can show it and stop.
+ */
+export async function chatWithModel(request: ChatRequest): Promise<ChatReply> {
+  const empty: ChatReply['message'] = { role: 'assistant', content: '', toolCalls: [] }
+  const stored = await readStored('agent')
+  const provider = stored.provider ?? 'deepseek'
+  const model = stored.model ?? DEFAULT_MODEL[provider]
+  const apiKey = decrypt(stored.apiKey)
+  if (!apiKey) return { ok: false, message: empty, error: 'no key' }
+  try {
+    return await chatProvider(provider, model, apiKey, request)
+  } catch (error) {
+    return { ok: false, message: empty, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /** Kept for the config dialog: where the file lives. */
-export function llmConfigPath(): string {
-  return configPath()
+export function llmConfigPath(scope: LlmScope): string {
+  return configPath(scope)
 }
 
 void app
