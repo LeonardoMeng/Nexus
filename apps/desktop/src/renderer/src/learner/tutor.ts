@@ -27,7 +27,8 @@ export const TUTOR_SKILL = [
   '',
   'Likewise for their progress: after the learner answers a question about a knowledge point',
   'themselves, you may suggest a score with propose_progress, and suggest a new knowledge point',
-  'with propose_point when they meet one their notes do not have. They decide; never say it was',
+  'with propose_point when they meet one their notes do not have (propose_import for several points',
+  'or new topics, in the import format). They decide; never say it was',
   'recorded before they accept.',
 ].join('\n')
 

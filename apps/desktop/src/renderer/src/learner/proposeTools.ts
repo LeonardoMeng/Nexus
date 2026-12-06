@@ -1,6 +1,7 @@
 import type { AgentTool } from '../agent/types.ts'
 import type { LearnerApi } from './api.ts'
 import { nameKey } from './types.ts'
+import { parseImport, planImport } from './importFormat.ts'
 
 const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
@@ -39,7 +40,59 @@ export function proposeTools(learner: LearnerApi): AgentTool[] {
     return { name, statement, topics, aliases, reason: str(input.reason) || undefined }
   }
 
+  const batch = async (input: Record<string, unknown>) => {
+    const raw = typeof input.payload === 'string' ? input.payload : JSON.stringify(input.payload ?? null)
+    const parsed = parseImport(raw)
+    if (parsed.error) throw new Error(`payload: ${parsed.error}`)
+    const plan = planImport(parsed, await learner.points.list(), await learner.topics.list())
+    if (plan.created === 0 && plan.merged === 0 && plan.newTopics === 0) throw new Error('nothing new to add')
+    return { parsed, plan, reason: str(input.reason) || undefined }
+  }
+
   return [
+    {
+      name: 'propose_import',
+      kind: 'propose',
+      description:
+        'Suggest adding a block of topics and knowledge points that came up in this chat, in the same ' +
+        'JSON the learner imports by hand: {"root": "<top topic>", "topics": [{"title", "parent"}], ' +
+        '"points": [{"name", "statement", "aliases"?, "detail"?, "topics": ["<topic path, e.g. AI/Basics>"]}]}. ' +
+        'Reuse existing topics (check find_points and their topics first); points with a known name or ' +
+        'alias are merged, not duplicated. The learner sees what would be added and decides. Prefer it ' +
+        'over propose_point when there are several points or new topics.',
+      parameters: {
+        type: 'object',
+        properties: {
+          payload: { type: 'object', description: 'The import JSON (root, topics, points)' },
+          reason: { type: 'string', description: 'One sentence: what this covers' },
+        },
+        required: ['payload'],
+      },
+      run: async (input) => {
+        const { plan } = await batch(input)
+        return (
+          `Shown to the learner: ${plan.newTopics} new topics, ${plan.created} new points, ` +
+          `${plan.merged} merged. It is added only if they accept.`
+        )
+      },
+      proposal: {
+        view: async (input) => {
+          const { parsed, plan, reason } = await batch(input)
+          const topics = parsed.topics.map((topic) => `- ${topic.path.join(' / ')}`)
+          const points = parsed.points.map((point) => `- **${point.name}**: ${point.statement}`)
+          return {
+            title: `+${plan.newTopics} topics · +${plan.created} points · ${plan.merged} merged`,
+            reason,
+            markdown: [...topics, ...(topics.length && points.length ? [''] : []), ...points].join('\n'),
+          }
+        },
+        accept: async (input) => {
+          const { plan } = await batch(input)
+          if (plan.topics.length > 0) await learner.topics.upsert(plan.topics)
+          if (plan.points.length > 0) await learner.points.upsert(plan.points)
+        },
+      },
+    },
     {
       name: 'propose_progress',
       kind: 'propose',

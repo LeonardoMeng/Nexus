@@ -5,6 +5,7 @@
 import { KnowledgeStore } from '../apps/desktop/src/renderer/src/learner/store.ts'
 import { MemoryStore } from '../apps/desktop/src/renderer/src/learner/memory.ts'
 import { Learner } from '../apps/desktop/src/renderer/src/learner/api.ts'
+import { nameKey } from '../apps/desktop/src/renderer/src/learner/types.ts'
 import { proposeTools } from '../apps/desktop/src/renderer/src/learner/proposeTools.ts'
 
 let failed = 0
@@ -66,6 +67,32 @@ chk('已有的名字被拒', await rejects(tools.propose_point.run({ name: '归�
 await tools.propose_point.proposal.accept(fresh)
 const added = (await api.points.list()).find((point) => point.name === 'Layer Norm')
 chk('采纳后新增，未知主题去掉', added && added.topics.length === 1 && added.topics[0] === 'ai')
+
+// ---- a block in the import format ---------------------------------------
+const block = {
+  root: 'AI',
+  topics: [{ title: 'Transformer', parent: 'AI' }],
+  points: [
+    { name: 'Multi-Head Attention', statement: '多组注意力并行再拼接', topics: ['AI/Transformer'] },
+    { name: 'softmax', statement: '把分数变成和为 1 的概率', topics: ['AI'] },
+  ],
+}
+const batchInput = { payload: block, reason: '今天聊到的 Transformer 结构' }
+const before = (await api.points.list()).length
+const told = await tools.propose_import.run(batchInput)
+chk('导入提议 run 只返回说明', told.includes('1 new points') && told.includes('1 merged') && (await api.points.list()).length === before)
+const batchView = await tools.propose_import.proposal.view(batchInput)
+chk('导入提议卡片列出主题和知识点', batchView.markdown.includes('AI / Transformer') && batchView.markdown.includes('Multi-Head Attention'))
+chk('也接受 JSON 字符串', (await tools.propose_import.run({ payload: JSON.stringify(block) })).includes('new points'))
+chk('坏格式被拒', await rejects(tools.propose_import.run({ payload: { points: 'x' } })))
+await tools.propose_import.proposal.accept(batchInput)
+const afterPoints = await api.points.list()
+const mha = afterPoints.find((point) => point.name === 'Multi-Head Attention')
+const softmax = afterPoints.find((point) => point.id === 'p1')
+chk('采纳后新增主题', (await api.topics.list()).some((topic) => topic.id === 'ai/transformer'))
+chk('路径写法转成主题 id', mha && mha.topics.includes('ai/transformer'))
+chk('同名按名字合并不重复', afterPoints.filter((point) => nameKey(point.name) === 'softmax').length === 1 && softmax.statement === '把分数变成和为 1 的概率')
+chk('再提议同样内容只剩合并', (await tools.propose_import.run(batchInput)).includes('0 new points'))
 
 console.log(failed === 0 ? 'all good' : `${failed} failed`)
 process.exit(failed === 0 ? 0 : 1)
