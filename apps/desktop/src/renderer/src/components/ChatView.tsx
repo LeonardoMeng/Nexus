@@ -13,6 +13,8 @@ import { MemoryView } from './MemoryView'
 import { KnowledgeView } from '../knowledge/KnowledgeView'
 import { ChatStart } from './ChatStart'
 import { renderChatMarkdown } from '../agent/markdown.ts'
+import { addToNote, saveAsNote, showNote } from '../agent/notes.ts'
+import { ProposalCard } from './ProposalCard'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -31,6 +33,8 @@ export function ChatView(): JSX.Element {
   const { agents, tools, contexts, memory } = useMemo(() => harness(), [])
   const [draft, setDraft] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [kept, setKept] = useState<{ index: number; relPath: string } | null>(null)
+  useEffect(() => setKept(null), [current?.id])
   const logRef = useRef<HTMLDivElement>(null)
 
   // Opening Chat with nothing on screen shows the start page (no note chosen yet).
@@ -67,6 +71,29 @@ export function ChatView(): JSX.Element {
     void useApp.getState().openPage(current.pageRel)
   }
 
+  /** Keep an answer: add it to the conversation's note, or make a new note of it. */
+  const keep = async (index: number, text: string, how: 'append' | 'new'): Promise<void> => {
+    try {
+      const relPath =
+        how === 'append' && current.pageRel
+          ? (await addToNote(current.pageRel, text), current.pageRel)
+          : await saveAsNote(current.title, text)
+      setKept({ index, relPath })
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  /** Accept or dismiss a suggestion; accepting runs it. The agent hears about it with the next message. */
+  const decide = async (index: number, decision: 'accepted' | 'dismissed'): Promise<void> => {
+    const entry = current.entries[index]
+    if (entry?.type !== 'tool') return
+    const tool = tools.find((candidate) => candidate.name === entry.call.name)
+    if (decision === 'accepted') await tool?.proposal?.accept(entry.call.input)
+    const entries = current.entries.map((item, at) => (at === index ? { ...entry, decision } : item))
+    await update({ ...current, entries, updatedAt: new Date().toISOString() })
+  }
+
   const send = async (): Promise<void> => {
     const text = draft.trim()
     if (!text || busyId || !agent) return
@@ -74,7 +101,20 @@ export function ChatView(): JSX.Element {
     setDraft('')
     setBusyId(base.id)
 
-    let entries: ChatEntry[] = [...base.entries, { type: 'user', text }]
+    // Suggestions decided since the last message: tell the agent, once.
+    const decided = base.entries.filter(
+      (entry): entry is Extract<ChatEntry, { type: 'tool' }> =>
+        entry.type === 'tool' && !!entry.decision && !entry.told,
+    )
+    const told = decided
+      .map((entry) => `[${entry.decision === 'accepted' ? 'Accepted' : 'Dismissed'}: ${entry.call.name} ${JSON.stringify(entry.call.input).slice(0, 200)}]`)
+      .join('\n')
+    const modelText = told ? `${told}\n\n${text}` : text
+
+    let entries: ChatEntry[] = [
+      ...base.entries.map((entry) => (decided.includes(entry as never) ? { ...entry, told: true } : entry)),
+      { type: 'user', text },
+    ]
     const title = !base.pageRel && base.entries.length === 0 ? text.slice(0, 40) : base.title
     const stamp = () => new Date().toISOString()
     await update({ ...base, title, entries, updatedAt: stamp() })
@@ -106,7 +146,7 @@ export function ChatView(): JSX.Element {
       const result = await runTurn({
         system,
         history: base.history,
-        userText: text,
+        userText: modelText,
         tools,
         budget,
         chat: (request) => window.api.llm.chat(request),
@@ -173,15 +213,42 @@ export function ChatView(): JSX.Element {
                 }
                 if (entry.type === 'assistant') {
                   return (
-                    <div
-                      key={index}
-                      className="chatview__msg chatview__msg--assistant chatmd"
-                      // Escaped and link-filtered in renderChatMarkdown.
-                      dangerouslySetInnerHTML={{ __html: renderChatMarkdown(entry.text) }}
-                    />
+                    <div key={index} className="chatview__reply">
+                      <div
+                        className="chatview__msg chatview__msg--assistant chatmd"
+                        // Escaped and link-filtered in renderChatMarkdown.
+                        dangerouslySetInnerHTML={{ __html: renderChatMarkdown(entry.text) }}
+                      />
+                      <div className="chatview__actions">
+                        {current.pageRel && (
+                          <button type="button" onClick={() => void keep(index, entry.text, 'append')}>
+                            {t('chat.addToNote')}
+                          </button>
+                        )}
+                        <button type="button" onClick={() => void keep(index, entry.text, 'new')}>
+                          {t('chat.saveAsNote')}
+                        </button>
+                        {kept?.index === index && (
+                          <button type="button" className="is-done" onClick={() => showNote(kept.relPath)}>
+                            {t('chat.savedOpen')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   )
                 }
                 if (entry.type === 'tool') {
+                  const tool = tools.find((candidate) => candidate.name === entry.call.name)
+                  if (tool?.proposal && entry.ok)
+                    return (
+                      <ProposalCard
+                        key={index}
+                        tool={tool}
+                        input={entry.call.input}
+                        decision={entry.decision}
+                        onDecide={(decision) => decide(index, decision)}
+                      />
+                    )
                   return (
                     <details key={index} className={`chatview__tool${entry.ok ? '' : ' is-failed'}`}>
                       <summary>

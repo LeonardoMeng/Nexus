@@ -20,6 +20,10 @@ export const TUTOR_SKILL = [
   'something that would change how you teach this person next time (where they get stuck, a',
   'misconception, an explanation that finally worked, how they like to learn), save it with',
   'remember. Do not remember what the notes or their scores already say, nor small talk.',
+  '',
+  'You never change the notes yourself. When an explanation finally worked, or a note is missing',
+  'a step or gets something wrong, you may suggest an addition with suggest_note_addition; the',
+  'learner accepts or dismisses it. Do this rarely, only for what is worth keeping.',
 ].join('\n')
 
 /** Most knowledge points whose memory pages go into one prompt. */

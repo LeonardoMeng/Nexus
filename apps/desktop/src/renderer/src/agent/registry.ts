@@ -4,6 +4,7 @@ import { createPluginApi } from '../plugins/api'
 import type { AgentTool } from './types.ts'
 import { workspaceTools } from './workspaceTools.ts'
 import { chatTools } from './chatTools.ts'
+import { noteTools } from './noteTools.ts'
 import { learner } from '../learner/host.ts'
 import { learnerTools } from '../learner/tools.ts'
 import { memoryTools } from '../learner/memoryTools.ts'
@@ -63,12 +64,21 @@ let cached: Harness | null = null
 function perWorkspace(build: () => AgentTool[]): AgentTool[] {
   return build().map((spec) => ({
     ...spec,
-    run: (input) => {
-      const tool = build().find((entry) => entry.name === spec.name)
-      if (!tool) throw new Error(`tool gone: ${spec.name}`)
-      return tool.run(input)
-    },
+    run: (input) => current(spec.name).run(input),
+    ...(spec.proposal
+      ? {
+          proposal: {
+            view: (input: Record<string, unknown>) => current(spec.name).proposal!.view(input),
+            accept: (input: Record<string, unknown>) => current(spec.name).proposal!.accept(input),
+          },
+        }
+      : {}),
   }))
+  function current(name: string): AgentTool {
+    const tool = build().find((entry) => entry.name === name)
+    if (!tool) throw new Error(`tool gone: ${name}`)
+    return tool
+  }
 }
 
 /** The harness's own agent, always first: the learning assistant. */
@@ -97,6 +107,7 @@ export function harness(): Harness {
   const agents: AgentProfile[] = [TUTOR]
   const tools: AgentTool[] = [
     ...workspaceTools(hostApi.workspace),
+    ...noteTools(hostApi.workspace),
     ...chatTools({ list: () => window.api.chats.list(), read: (id) => window.api.chats.read(id) }),
     ...perWorkspace(() => learnerTools(learner().api('tutor'))),
     ...perWorkspace(() => memoryTools(learner().memory)),

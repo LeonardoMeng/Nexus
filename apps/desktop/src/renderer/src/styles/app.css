@@ -4356,3 +4356,111 @@ button.chatstart__note:hover {
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* An assistant reply and what can be done with it. */
+.chatview__reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 85%;
+}
+
+.chatview__reply .chatview__msg {
+  max-width: 100%;
+}
+
+.chatview__actions {
+  display: flex;
+  gap: 10px;
+  padding-left: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.chatview__reply:hover .chatview__actions,
+.chatview__actions:focus-within,
+.chatview__actions:has(.is-done) {
+  opacity: 1;
+}
+
+.chatview__actions button {
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__actions button:hover,
+.chatview__actions .is-done {
+  color: var(--nb-color-text);
+}
+
+/* A suggestion the agent makes: accepted or dismissed by the person. */
+.proposal {
+  align-self: flex-start;
+  width: min(85%, 640px);
+  padding: 10px 14px;
+  border: 1px dashed var(--nb-color-border-strong);
+  border-radius: var(--nb-radius-md);
+  font-size: var(--nb-font-size);
+  color: var(--nb-color-text);
+}
+
+.proposal.is-accepted,
+.proposal.is-dismissed {
+  border-style: solid;
+  border-color: var(--nb-color-border);
+}
+
+.proposal.is-dismissed {
+  opacity: 0.6;
+}
+
+.proposal__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.proposal__kind {
+  font-size: var(--nb-font-micro);
+  font-weight: 600;
+  color: var(--nb-color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.proposal__title {
+  font-weight: 600;
+}
+
+.proposal__reason {
+  margin: 4px 0 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.proposal__body {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-bg-secondary);
+  line-height: 1.6;
+}
+
+.proposal__error {
+  margin: 6px 0 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-danger);
+}
+
+.proposal__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.proposal__state {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}

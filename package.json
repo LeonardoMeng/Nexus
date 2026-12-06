@@ -21,7 +21,7 @@
     "test:scoring": "node --experimental-strip-types scripts/learn-scoring-test.mjs",
     "test:learn": "npm run test:scoring && node --experimental-strip-types scripts/learner-test.mjs && node --experimental-strip-types scripts/learn-topics-test.mjs && node --experimental-strip-types scripts/learn-review-test.mjs",
     "seed": "node scripts/seed-fixture.mjs",
-    "test:agent": "node --experimental-strip-types scripts/agent-loop-test.mjs && node --experimental-strip-types scripts/chat-markdown-test.mjs",
+    "test:agent": "node --experimental-strip-types scripts/agent-loop-test.mjs && node --experimental-strip-types scripts/chat-markdown-test.mjs && node --experimental-strip-types scripts/note-edit-test.mjs",
     "test:memory": "node --experimental-strip-types scripts/learner-memory-test.mjs && node --experimental-strip-types scripts/learner-dream-test.mjs"
   },
   "devDependencies": {
