@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { isDue } from './scoring.ts'
 import { compareSiblings } from './topics.ts'
@@ -56,10 +56,13 @@ export function DashboardPanel({
   points,
   topics,
   logs,
+  notice,
 }: {
   points: Point[]
   topics: StoredTopic[]
   logs: ReviewLog[]
+  /** Shown under the title (e.g. other people's records to inherit). */
+  notice?: ReactNode
 }): JSX.Element {
   const t = useT()
   const [selected, setSelected] = useState<string | null>(null)
@@ -135,6 +138,7 @@ export function DashboardPanel({
   return (
     <div className="plugin-page">
       <h1>{t('plugin.learn.dashboard')}</h1>
+      {notice}
       <p className="plugin-page__lead">
         {selected
           ? t('plugin.learn.scopedTo', {

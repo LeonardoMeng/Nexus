@@ -17,13 +17,25 @@ export interface PluginHostApi {
     structure(relPath: string): Promise<DocStructure>
   }
   /**
-   * Storage owned by this plugin, kept in the user's home directory
-   * (`~/.nexus/plugins/<id>/`) so it follows the person, not the workspace.
+   * Storage owned by this plugin, kept in the workspace
+   * (`<workspace>/.nexus/plugins/<id>/`) so it travels with the notes in git.
+   * Anything that belongs to one person goes under `users/<userId>/`.
    */
   data: {
-    list(): Promise<string[]>
+    /** Files at the top of the plugin's directory, or of `dir` when given. */
+    list(dir?: string): Promise<string[]>
+    /** `file` may be a path of up to four segments (`users/<id>/state.json`). */
     read(file: string): Promise<string | null>
     write(file: string, contents: string): Promise<void>
+    remove(file: string): Promise<void>
+    /** Whether `dir` is kept out of git (a `.gitignore` of `*` inside it). */
+    ignored(dir: string): Promise<boolean>
+    setIgnored(dir: string, ignored: boolean): Promise<void>
+  }
+  /** The person on this machine (`~/.nexus/user.json`). */
+  user: {
+    current(): Promise<{ id: string; name: string }>
+    rename(name: string): Promise<{ id: string; name: string }>
   }
   ui: { notify(message: string): void }
 }

@@ -10,9 +10,17 @@ export function createPluginApi(pluginId: string): PluginHostApi {
       structure: (relPath) => window.api.pages.structure(relPath),
     },
     data: {
-      list: () => window.api.plugins.list(pluginId),
+      list: (dir) =>
+        dir ? window.api.plugins.listDir(pluginId, dir) : window.api.plugins.list(pluginId),
       read: (file) => window.api.plugins.read(pluginId, file),
       write: (file, contents) => window.api.plugins.write(pluginId, file, contents),
+      remove: (file) => window.api.plugins.remove(pluginId, file),
+      ignored: (dir) => window.api.plugins.ignored(pluginId, dir),
+      setIgnored: (dir, ignored) => window.api.plugins.setIgnored(pluginId, dir, ignored),
+    },
+    user: {
+      current: () => window.api.user.get(),
+      rename: (name) => window.api.user.rename(name),
     },
     ui: {
       notify: (message) => console.info(`[${pluginId}]`, message),
