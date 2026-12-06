@@ -1,4 +1,5 @@
 import { BookOpenIcon } from '../components/Icons'
+import { MemoryPanel } from './learn/MemoryPanel'
 import { LearnPlugin } from './learn/LearnPlugin'
 import { learnHarness } from './learn/harness.ts'
 import type { PluginDefinition } from './types'
@@ -26,5 +27,6 @@ export const PLUGINS: PluginDefinition[] = [
     ],
     View: LearnPlugin,
     harness: learnHarness,
+    MemoryView: MemoryPanel,
   },
 ]

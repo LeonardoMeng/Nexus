@@ -8,7 +8,7 @@ import { DEFAULT_BUDGET, type AgentBudget } from './types.ts'
  */
 interface ChatState {
   /** What the Chat main area shows. */
-  view: 'chat' | 'settings'
+  view: 'chat' | 'settings' | 'memory'
   /** The conversation on screen (may be new and not saved yet). */
   current: Conversation | null
   /** Saved conversations of the open workspace, newest first. */
@@ -23,6 +23,8 @@ interface ChatState {
   update: (chat: Conversation) => Promise<void>
   remove: (id: string) => Promise<void>
   showSettings: () => void
+  /** Show what agents remember (a plugin's memory page). */
+  showMemory: () => void
 }
 
 const newId = (): string =>
@@ -80,4 +82,5 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 
   showSettings: () => set({ view: 'settings' }),
+  showMemory: () => set({ view: 'memory' }),
 }))

@@ -41,6 +41,7 @@ export const en = {
   'chat.agents': 'Agents',
   'chat.newAgent': 'New agent',
   'chat.soon': 'Coming soon',
+  'chat.memory': 'My memory',
   'chat.settings': 'Settings',
   'chat.settingsLead': 'The model every agent in Chat uses, and limits for each conversation. Saved on this machine. Plugins keep their own settings.',
   'chat.model': 'Model',

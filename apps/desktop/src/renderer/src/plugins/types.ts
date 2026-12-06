@@ -64,4 +64,9 @@ export interface PluginDefinition {
    * may call. Called once with the plugin's own host API.
    */
   harness?: (api: PluginHostApi) => HarnessContribution
+  /**
+   * A page showing what the plugin's agents remember about the person, for
+   * Chat's "Memory" entry. Rendered with the plugin's own host API.
+   */
+  MemoryView?: ComponentType<{ api: PluginHostApi }>
 }

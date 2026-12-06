@@ -9,6 +9,8 @@ import { harness } from '../agent/registry.ts'
 import { useChat } from '../agent/chatState.ts'
 import type { ChatEntry, Conversation } from '../../../shared/agent.ts'
 import { ChatSettings } from './ChatSettings'
+import { PLUGINS } from '../plugins/registry'
+import { createPluginApi } from '../plugins/api'
 
 /**
  * Chat: the harness's own surface. A conversation is its own short-term
@@ -42,6 +44,7 @@ export function ChatView(): JSX.Element {
   }, [current?.entries.length])
 
   if (view === 'settings') return <ChatSettings />
+  if (view === 'memory') return <ChatMemory />
   if (!current) return <main className="main" />
 
   const agent = agents.find((entry) => entry.id === current.agentId) ?? agents[0] ?? null
@@ -240,4 +243,18 @@ function flatten(pages: PageLike[], out: { relPath: string; title: string }[] = 
     if (page.children?.length) flatten(page.children, out)
   }
   return out
+}
+
+/** Chat's "Memory": the memory page of the plugin whose agents keep one (Learn). */
+function ChatMemory(): JSX.Element {
+  const plugin = PLUGINS.find((entry) => entry.MemoryView)
+  const api = useMemo(() => (plugin ? createPluginApi(plugin.id) : null), [plugin])
+  const View = plugin?.MemoryView
+  return (
+    <main className="main">
+      <div className="main-body plugin-body">
+        <div className="plugin-scroll">{View && api ? <View api={api} /> : null}</div>
+      </div>
+    </main>
+  )
 }

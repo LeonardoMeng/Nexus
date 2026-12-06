@@ -5,7 +5,7 @@ import { useT } from '../../i18n'
 import { formatDateTime } from '../../../../shared/i18n'
 import type { PluginHostApi } from '../types'
 import { pointTemplate, type ChangeEntry, type InboxEntry, type MemoryKind, type PointPage } from './memory.ts'
-import { createMemoryStore } from './storeFactory.ts'
+import { createLearnStore, createMemoryStore } from './storeFactory.ts'
 import type { Point } from './types.ts'
 
 type Selection = { kind: MemoryKind; pointId?: string }
@@ -17,7 +17,7 @@ const same = (a: Selection, b: Selection): boolean => a.kind === b.kind && a.poi
  * can read, edit and delete, plus the unsorted notes from chats and a log of
  * every change with undo.
  */
-export function MemoryPanel({ api, points }: { api: PluginHostApi; points: Point[] }): JSX.Element {
+export function MemoryPanel({ api, points: given }: { api: PluginHostApi; points?: Point[] }): JSX.Element {
   const t = useT()
   const locale = useApp((state) => state.locale)
   const memory = useMemo(() => createMemoryStore(api), [api])
@@ -29,6 +29,15 @@ export function MemoryPanel({ api, points }: { api: PluginHostApi; points: Point
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [newPoint, setNewPoint] = useState('')
+  // Opened from Chat there is no Learn screen around to hand over the bank.
+  const [loaded, setLoaded] = useState<Point[]>([])
+  const points = given ?? loaded
+
+  useEffect(() => {
+    if (given) return
+    const store = createLearnStore(api)
+    void store.init().then(async () => setLoaded(await store.all()))
+  }, [api, given])
 
   const reload = useCallback(async () => {
     setPages(await memory.points())

@@ -36,6 +36,7 @@ export const zh = {
   'chat.agents': '智能体',
   'chat.newAgent': '新建智能体',
   'chat.soon': '即将支持',
+  'chat.memory': '我的记忆',
   'chat.settings': '设置',
   'chat.settingsLead': 'Chat 里所有 agent 使用的模型，以及每次对话的消耗上限。保存在本机；插件有各自的设置。',
   'chat.model': '模型',
