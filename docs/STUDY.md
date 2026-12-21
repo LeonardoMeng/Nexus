@@ -31,17 +31,21 @@ moves the config file (for test instances).
 
 ## Skills
 
-Learning modes are Claude Code skills in `skills/`. `nexus-socratic` talks a
-topic through with Socratic follow-up questions, records one probe per
-question in the background and writes the session back. It starts from plain
-speech: no need to name the mode, the MCP service or the recording. Install it for every project by linking it:
+One learning skill, `skills/nexus-learn`, for Claude Code. It talks a topic
+through like a colleague and decides turn by turn how to go on: Socratic
+follow-ups when an answer is vague or wrong, asking the learner to explain it
+to a layperson (Feynman) once answers are steady, hints when they are stuck,
+plain answers when they only asked a question. The learner never picks a
+mode. It records one probe per question in the background, writes the session
+back, and may offer to add a weak point to the topic's note (previewed first).
+
+Install it for every project by linking it:
 
 ```bash
-mkdir -p ~/.claude/skills && ln -sfn "$PWD/skills/nexus-socratic" ~/.claude/skills/nexus-socratic
+mkdir -p ~/.claude/skills && ln -sfn "$PWD/skills/nexus-learn" ~/.claude/skills/nexus-learn
 ```
 
-Then, in any Claude Code session with the nexus MCP server connected:
-"聊聊 attention", "QKV 我总记混", "今天学点什么", or `/nexus-socratic attention`.
+Then just talk: "聊聊 attention", "QKV 我总记混", "今天学点什么".
 
 ## Tools
 
@@ -50,6 +54,7 @@ Then, in any Claude Code session with the nexus MCP server connected:
 | `search_notes` | Search notes and folder pages by title and text |
 | `read_note` | One note by path or title, with its outgoing links |
 | `write_note` | Create a note (optionally under a parent) or append to one |
+| `edit_note` | Local edits (replace, insert after/before a unique anchor, append to a section); every other byte, frontmatter included, stays as it was. Previews by default; applying needs the preview's `base_hash` |
 | `get_learning_context` | Topic, related notes, state per Bloom level, open misconceptions, classic questions, suggested openers |
 | `start_session` | Start a conversation on a topic and mode; an unknown topic becomes a *candidate* |
 | `record_probe` | One question and how it went; returns the recomputed cell |

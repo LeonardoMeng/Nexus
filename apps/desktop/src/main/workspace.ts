@@ -681,6 +681,24 @@ export async function restoreVersion(relPath: string, id: string): Promise<void>
   invalidateCache()
 }
 
+/** A page's file exactly as it is on disk, frontmatter included. */
+export async function readPageRaw(relPath: string): Promise<{ relPath: string; text: string }> {
+  const { abs } = await pageFile(relPath)
+  return { relPath, text: await fs.readFile(abs, 'utf8') }
+}
+
+/**
+ * Write a page's file exactly as given: no frontmatter rewrite, so a local
+ * edit leaves every other byte alone. Snapshots the current version first.
+ */
+export async function writePageRaw(relPath: string, text: string): Promise<void> {
+  const { abs } = await pageFile(relPath)
+  const current = await fs.readFile(abs, 'utf8').catch(() => '')
+  if (current && current !== text) await snapshot(relPath, current).catch((error) => console.error('[history]', error))
+  await atomicWrite(abs, text)
+  invalidateCache()
+}
+
 // -------------------------------------------------------------------- search
 
 export async function searchPages(query: string, limit = 40): Promise<SearchHit[]> {

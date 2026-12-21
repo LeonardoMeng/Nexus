@@ -5,9 +5,11 @@ import {
   createFolder,
   createPage,
   readPage,
+  readPageRaw,
   savePage,
   scanWorkspace,
   searchPages,
+  writePageRaw,
 } from '../workspace'
 import type { NoteDocument, NotesPort } from './service.ts'
 
@@ -95,6 +97,17 @@ export function workspaceNotes(onChanged: (relPaths: string[]) => void): NotesPo
         frontmatter: doc.frontmatter as Record<string, unknown>,
         links: linksIn(doc.markdown),
       }
+    },
+
+    async readRaw(ref) {
+      const node = await resolve(ref)
+      if (!node || node.relPath === '') return null
+      return readPageRaw(node.relPath)
+    },
+
+    async writeRaw(relPath, text) {
+      await writePageRaw(relPath, text)
+      onChanged([relPath])
     },
 
     async write({ title, content, mode, parent }) {

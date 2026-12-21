@@ -144,6 +144,39 @@ function buildServer(service: () => Promise<StudyService>): McpServer {
     (input) => tool((s) => s.writeNote(input)),
   )
 
+  const edit = z.discriminatedUnion('op', [
+    z.object({ op: z.literal('replace'), find: z.string().describe('Exact text, unique in the note'), text: z.string() }),
+    z.object({ op: z.literal('insert_after'), anchor: z.string().describe('Exact text, unique in the note'), text: z.string() }),
+    z.object({ op: z.literal('insert_before'), anchor: z.string().describe('Exact text, unique in the note'), text: z.string() }),
+    z.object({ op: z.literal('append_to_section'), heading: z.string().describe('Heading text, without #'), text: z.string() }),
+  ])
+
+  server.registerTool(
+    'edit_note',
+    {
+      description:
+        'Make small, local changes to an existing note without disturbing anything else: every byte outside ' +
+        'the edits stays as it was, frontmatter included. Read the note first and write the new text in the ' +
+        'note\'s own style (its heading levels, list markers, emphasis, link forms, callouts, spacing, language). ' +
+        'Inserted text goes in verbatim as whole lines; add a leading empty line yourself if the note separates ' +
+        'blocks with one. Without apply it only returns a preview and a base_hash: show the preview to the ' +
+        'learner, and only after they agree call again with apply: true and that base_hash.',
+      inputSchema: {
+        note_id: z.string().optional().describe('Workspace-relative path'),
+        title: z.string().optional(),
+        edits: z.array(edit).min(1),
+        apply: z.boolean().optional(),
+        base_hash: z.string().optional().describe('From the preview; required with apply'),
+      },
+    },
+    ({ note_id, title, edits, apply, base_hash }) =>
+      tool((s) => {
+        const ref = note_id ?? title
+        if (!ref) throw new Error('give note_id or title')
+        return s.editNote({ ref, edits, apply, baseHash: base_hash })
+      }),
+  )
+
   // -- learning ------------------------------------------------------------------
 
   server.registerTool(
@@ -191,6 +224,7 @@ function buildServer(service: () => Promise<StudyService>): McpServer {
           .describe('Id of an open misconception this question re-tested; it clears only if answered alone'),
         uncertain: z.boolean().optional().describe('The learner said they were not sure'),
         classic_question_id: z.string().optional(),
+        mode: z.enum(MODES).optional().describe('How this one was asked, e.g. feynman when the learner explained'),
       },
     },
     (input) =>
@@ -206,6 +240,7 @@ function buildServer(service: () => Promise<StudyService>): McpServer {
           resolvesMisconception: input.resolves_misconception,
           uncertain: input.uncertain,
           classicQuestionId: input.classic_question_id,
+          mode: input.mode,
         }),
       ),
   )

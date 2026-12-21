@@ -12,6 +12,7 @@ import { importLegacy } from '../apps/desktop/src/main/study/importLegacy.ts'
 import { cellsOf, misconceptionsOf, openersFor } from '../apps/desktop/src/main/study/mastery.ts'
 import { StudyStore } from '../apps/desktop/src/main/study/store.ts'
 import { StudyService } from '../apps/desktop/src/main/study/service.ts'
+import { applyNoteEdits, hashText } from '../apps/desktop/src/main/study/noteEdit.ts'
 
 const checks = []
 const chk = (name, ok, detail = '') => checks.push([name, ok, detail])
@@ -124,6 +125,60 @@ try {
 chk('已结束的对话不能再记录', threw)
 const lines = (await readFile(join(root, '.nexus', 'study', 'users', 'u1', 'probes.jsonl'), 'utf8')).trim().split('\n')
 chk('证据只追加到个人目录', lines.length === 2)
+
+// -- local note edits --------------------------------------------------------------
+const styled = [
+  '---',
+  'title: Attention',
+  'tags: [ai,  transformer]   # odd spacing on purpose',
+  '---',
+  '',
+  '> [!note] 我的风格',
+  '',
+  '## 📄 [Self-Attention](<AI/Self-Attention.md>)',
+  '',
+  '* Q 来自当前词',
+  '* K、V 来自所有词',
+  '',
+  '```python',
+  '# not a heading',
+  'scores = q @ k.T',
+  '```',
+  '',
+  '## Multi-Head',
+  '',
+  '多个头看不同的子空间。',
+  '',
+].join('\n')
+const appended = applyNoteEdits(styled, [{ op: 'append_to_section', heading: 'Self-Attention', text: '* ⚠️ Q 属于发出查询的词，别和 K 说反' }])
+chk('按标题追加到小节末尾（下一个同级标题之前）', appended.text.includes('```\n* ⚠️ Q 属于发出查询的词，别和 K 说反\n\n## Multi-Head'))
+const expected = styled.replace('```\n\n## Multi', '```\n* ⚠️ Q 属于发出查询的词，别和 K 说反\n\n## Multi')
+chk('其余内容逐字节不变（含 frontmatter）', appended.text === expected)
+chk('代码块里的 # 不算标题', applyNoteEdits(styled, [{ op: 'append_to_section', heading: 'Multi-Head', text: '\n补充' }]).text.endsWith('多个头看不同的子空间。\n\n补充\n'))
+const replaced = applyNoteEdits(styled, [{ op: 'replace', find: '多个头看不同的子空间。', text: '多个头各自在不同的子空间里算注意力。' }])
+chk('替换一段', replaced.text === styled.replace('多个头看不同的子空间。', '多个头各自在不同的子空间里算注意力。') && replaced.previews[0].removed.length === 1)
+let refused = 0
+for (const edits of [[{ op: 'replace', find: '来自', text: 'x' }], [{ op: 'insert_after', anchor: '不存在', text: 'x' }], [{ op: 'replace', find: 'title: Attention', text: 'x' }]]) {
+  try { applyNoteEdits(styled, edits) } catch { refused++ }
+}
+chk('不唯一、找不到、改 frontmatter 都拒绝', refused === 3)
+
+let disk = styled
+const editService = new StudyService(store, {
+  ...notes,
+  readRaw: async () => ({ relPath: 'Attention.md', text: disk }),
+  writeRaw: async (_rel, text) => { disk = text },
+})
+const edits = [{ op: 'insert_after', anchor: '* Q 来自当前词', text: '* 误解：Q/K 说反' }]
+const pv = await editService.editNote({ ref: 'Attention', edits })
+chk('默认只预览不写入', pv.applied === false && disk === styled && pv.changes[0].added[0] === '* 误解：Q/K 说反')
+disk = styled + '\n手动改了一行\n'
+let stale = false
+try { await editService.editNote({ ref: 'Attention', edits, apply: true, baseHash: pv.base_hash }) } catch { stale = true }
+chk('预览后笔记变了就拒绝写入', stale)
+disk = styled
+const done = await editService.editNote({ ref: 'Attention', edits, apply: true, baseHash: hashText(styled) })
+chk('确认后写入', done.applied && disk.includes('* Q 来自当前词\n* 误解：Q/K 说反\n* K、V'))
 
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${!ok && detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')

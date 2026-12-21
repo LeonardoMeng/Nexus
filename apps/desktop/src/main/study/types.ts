@@ -86,6 +86,8 @@ export interface Probe {
   resolvesMisconception?: string
   uncertain: boolean
   classicQuestionId?: string
+  /** How it was asked, when it differs from the session's mode (a Feynman turn in a Socratic chat). */
+  mode?: Mode
   at: string
 }
 

@@ -3,6 +3,7 @@
  * and the notes. Tools only read and write data; none of them calls a model.
  */
 import { cellsOf, changedCells, misconceptionsOf, openersFor } from './mastery.ts'
+import { applyNoteEdits, hashText, type NoteEdit } from './noteEdit.ts'
 import { StudyStore } from './store.ts'
 import { BLOOM_LEVELS, type BloomLevel, type Cell, type Mode, type Outcome, type Topic } from './types.ts'
 
@@ -30,6 +31,10 @@ export interface NotesPort {
     relPath: string
     created: boolean
   }>
+  /** The file exactly as on disk, by path or title. */
+  readRaw(ref: string): Promise<{ relPath: string; text: string } | null>
+  /** Write the file exactly as given (no frontmatter rewrite). */
+  writeRaw(relPath: string, text: string): Promise<void>
 }
 
 /** Where session notes go, at the workspace root. */
@@ -81,6 +86,34 @@ export class StudyService {
 
   writeNote(input: { title: string; content: string; mode: 'create' | 'append'; parent?: string }) {
     return this.notes.write(input)
+  }
+
+  /**
+   * Local edits that keep the rest of the note byte for byte. Without
+   * `apply` it only previews; applying needs the `base_hash` of that preview,
+   * so a note changed in between is never overwritten.
+   */
+  async editNote(input: { ref: string; edits: NoteEdit[]; apply?: boolean; baseHash?: string }) {
+    const raw = await this.notes.readRaw(input.ref)
+    if (!raw) throw new Error(`no note "${input.ref}"`)
+    const hash = hashText(raw.text)
+    const result = applyNoteEdits(raw.text, input.edits)
+    if (!input.apply) {
+      return {
+        applied: false,
+        note: raw.relPath,
+        base_hash: hash,
+        changes: result.previews,
+        next_step:
+          'Show these changes to the learner. Only after they agree, call edit_note again with the same edits, ' +
+          'apply: true and this base_hash.',
+      }
+    }
+    if (input.baseHash !== hash) {
+      throw new Error('The note changed since the preview (or base_hash is missing). Preview again first.')
+    }
+    await this.notes.writeRaw(raw.relPath, result.text)
+    return { applied: true, note: raw.relPath, changes: result.previews }
   }
 
   // -- learning -------------------------------------------------------------------
@@ -166,6 +199,7 @@ export class StudyService {
     resolvesMisconception?: string
     uncertain?: boolean
     classicQuestionId?: string
+    mode?: Mode
   }) {
     const session = input.sessionId ? await this.store.session(input.sessionId) : null
     if (input.sessionId && !session) throw new Error(`unknown session: ${input.sessionId}`)
@@ -200,6 +234,7 @@ export class StudyService {
       resolvesMisconception: input.resolvesMisconception || undefined,
       uncertain: input.uncertain ?? false,
       classicQuestionId: input.classicQuestionId || undefined,
+      mode: input.mode,
     })
     const after = (await this.topicState(topic.id)).cells
     const cell = after.find((c) => c.bloom === input.bloom) as Cell
