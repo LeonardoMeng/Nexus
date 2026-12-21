@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@nl/core": "*",
     "@nl/theme": "*",
     "@tiptap/core": "^3.35.1",
@@ -28,6 +29,7 @@
     "katex": "^0.16.22",
     "lowlight": "^3.3.0",
     "marked": "^18.3.0",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

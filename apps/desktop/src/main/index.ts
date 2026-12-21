@@ -1,7 +1,8 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { createMainWindow } from './window'
-import { registerIpc, watchCurrentWorkspace } from './ipc'
+import { broadcastWorkspaceChanged, registerIpc, watchCurrentWorkspace } from './ipc'
+import { startMcpServer, stopMcpServer } from './mcp'
 import { buildMenu } from './menu'
 import { registerAssetScheme, registerAssetProtocol } from './assets'
 import { initWorkspace } from './workspace'
@@ -67,6 +68,7 @@ if (!hasLock) {
     await bootstrapWorkspace()
     mainWindow = createMainWindow()
     watchCurrentWorkspace()
+    void startMcpServer(broadcastWorkspaceChanged).catch((error) => console.error('[mcp]', error))
     buildMenu({ keymap: {}, locale: 'en', onCommand: () => {}, onLocale: () => {} })
   })
 
@@ -75,6 +77,8 @@ if (!hasLock) {
       mainWindow = createMainWindow()
     }
   })
+
+  app.on('will-quit', stopMcpServer)
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
