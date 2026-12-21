@@ -31,16 +31,17 @@ moves the config file (for test instances).
 
 ## Skills
 
-Learning modes are Claude Code skills in `skills/`. `nexus-socratic` asks
-Socratic questions on a topic, records one probe per question and writes the
-session back. Install it for every project by linking it:
+Learning modes are Claude Code skills in `skills/`. `nexus-socratic` talks a
+topic through with Socratic follow-up questions, records one probe per
+question in the background and writes the session back. It starts from plain
+speech: no need to name the mode, the MCP service or the recording. Install it for every project by linking it:
 
 ```bash
 mkdir -p ~/.claude/skills && ln -sfn "$PWD/skills/nexus-socratic" ~/.claude/skills/nexus-socratic
 ```
 
 Then, in any Claude Code session with the nexus MCP server connected:
-"考考我 attention" or `/nexus-socratic attention`.
+"聊聊 attention", "QKV 我总记混", "今天学点什么", or `/nexus-socratic attention`.
 
 ## Tools
 
