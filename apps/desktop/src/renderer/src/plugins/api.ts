@@ -72,8 +72,8 @@ export function createPluginApi(pluginId: string): PluginHostApi {
       notify: (message) => console.info(`[${pluginId}]`, message),
       open: (target) => {
         useApp.getState().setNavSection('chat')
-        if (target === 'memory') useChat.getState().showMemory()
-        else useChat.getState().showSettings()
+        if (target === 'learner-settings') useChat.getState().showSettings()
+        else useChat.getState().show(target)
       },
     },
   }

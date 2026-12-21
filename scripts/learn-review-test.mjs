@@ -140,6 +140,25 @@ const idleQueue = pickQuestionQueue([multi], multiPoints, { scope: null, limit: 
 chk('两点都未到期则不入队', idleQueue.length === 1)
 chk('关联点全部保留', multi.pointIds.length === 2)
 
+// ---- the harness's weak points come first --------------------------------
+const recent = new Date(now - 86400000).toISOString()
+const wPoints = [
+  point('w1', { mastery: 0.3, reviews: 2, lastReviewedAt: recent, dueAt: dueNow }),
+  point('w2', { mastery: 0.5, reviews: 2, lastReviewedAt: recent, dueAt: dueNow }),
+  point('w3', { mastery: 0.8, reviews: 3, lastReviewedAt: recent, dueAt: later }),
+]
+const wQs = [question('wq1', ['w1']), question('wq2', ['w2']), question('wq3', ['w3'])]
+const plain = pickQuestionQueue(wQs, wPoints, { scope: null, limit: 10, now })
+chk('没有薄弱点信息时按掌握度', plain[0].id === 'wq1' && !plain.some((q) => q.id === 'wq3'), plain.map((q) => q.id).join(','))
+const weak = [
+  { pointId: 'w2', name: 'w2', mastery: 0.5, reasons: ['recent-mistakes', 'misconception'] },
+  { pointId: 'w3', name: 'w3', mastery: 0.8, reasons: ['misconception'] },
+]
+const boosted = pickQuestionQueue(wQs, wPoints, { scope: null, limit: 10, now, weak })
+chk('误解和最近答错的点排到前面', boosted[0].id === 'wq2', boosted.map((q) => q.id).join(','))
+chk('有误解的点即使没到期也入队', boosted.some((q) => q.id === 'wq3'))
+chk('薄弱点不改变范围过滤', pickQuestionQueue(wQs, wPoints, { scope: 'python', limit: 10, now, weak }).length === 0)
+
 for (const [name, ok, detail] of checks) console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`)
 console.log(checks.every(([, ok]) => ok) ? '\nall good' : '\nFAILED')
 process.exit(checks.every(([, ok]) => ok) ? 0 : 1)

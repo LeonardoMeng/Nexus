@@ -6,9 +6,12 @@ import { DEFAULT_BUDGET, type AgentBudget } from './types.ts'
  * Chat, owned by the host. Each conversation is its own short-term memory,
  * usually about one note; conversations are saved on this machine.
  */
+/** Harness pages shown in the Chat area besides conversations. */
+export type ChatView = 'chat' | 'settings' | 'memory' | 'points' | 'topics'
+
 interface ChatState {
   /** What the Chat main area shows. */
-  view: 'chat' | 'settings' | 'memory'
+  view: ChatView
   /** The conversation on screen (may be new and not saved yet). */
   current: Conversation | null
   /** Saved conversations of the open workspace, newest first. */
@@ -23,8 +26,10 @@ interface ChatState {
   update: (chat: Conversation) => Promise<void>
   remove: (id: string) => Promise<void>
   showSettings: () => void
-  /** Show what agents remember (a plugin's memory page). */
+  /** Show what agents remember. */
   showMemory: () => void
+  /** Show a harness page (knowledge points, topics, …). */
+  show: (view: Exclude<ChatView, 'chat'>) => void
 }
 
 const newId = (): string =>
@@ -83,4 +88,5 @@ export const useChat = create<ChatState>((set, get) => ({
 
   showSettings: () => set({ view: 'settings' }),
   showMemory: () => set({ view: 'memory' }),
+  show: (view) => set({ view }),
 }))

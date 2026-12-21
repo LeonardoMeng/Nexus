@@ -518,6 +518,9 @@ export function mergeByName<T extends KnowledgePoint>(
     if (candidate.detail) hit.detail = candidate.detail
     hit.topics = Array.from(new Set([...hit.topics, ...candidate.topics]))
     hit.aliases = Array.from(new Set([...hit.aliases, ...candidate.aliases]))
+    if (candidate.prerequisites?.length) {
+      hit.prerequisites = Array.from(new Set([...(hit.prerequisites ?? []), ...candidate.prerequisites]))
+    }
     merged += 1
   }
   return { points: result, created, merged }

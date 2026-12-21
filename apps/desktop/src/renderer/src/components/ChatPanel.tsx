@@ -1,9 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import type { JSX } from 'react'
-import { findPage } from '@nl/core'
-import { BookOpenIcon, ChatPlusIcon, ChatIcon, GearIcon } from './Icons'
+import { BookOpenIcon, ChatPlusIcon, ChatIcon, GearIcon, ListIcon, FolderIcon } from './Icons'
 import { useT } from '../i18n'
-import { useApp } from '../store'
 import { harness } from '../agent/registry.ts'
 import { useChat } from '../agent/chatState.ts'
 
@@ -24,16 +22,15 @@ export function ChatPanel(): JSX.Element {
   const remove = useChat((state) => state.remove)
   const showSettings = useChat((state) => state.showSettings)
   const showMemory = useChat((state) => state.showMemory)
-  const activeRel = useApp((state) => state.activeRel)
-  const pages = useApp((state) => state.pages)
+  const show = useChat((state) => state.show)
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
+  // A new chat starts on the start page; the open note is offered there, not preselected.
   const start = (): void => {
-    const title = activeRel ? findPage(pages, activeRel)?.title ?? activeRel : t('chat.untitled')
-    newChat(activeRel, title, agents[0]?.id ?? '')
+    newChat(null, t('chat.untitled'), agents[0]?.id ?? '')
   }
 
   return (
@@ -57,6 +54,22 @@ export function ChatPanel(): JSX.Element {
       >
         <BookOpenIcon size={16} />
         <span>{t('chat.memory')}</span>
+      </button>
+      <button
+        className={`chatpanel__row${view === 'points' ? ' is-active' : ''}`}
+        type="button"
+        onClick={() => show('points')}
+      >
+        <ListIcon size={16} />
+        <span>{t('knowledge.points')}</span>
+      </button>
+      <button
+        className={`chatpanel__row${view === 'topics' ? ' is-active' : ''}`}
+        type="button"
+        onClick={() => show('topics')}
+      >
+        <FolderIcon size={16} />
+        <span>{t('knowledge.topics')}</span>
       </button>
 
       <div className="sidebar__section chatpanel__label">{t('chat.recent')}</div>

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PluginHostApi } from '../types'
 import type { PointStore } from './store.ts'
-import { createLearnStore } from './storeFactory.ts'
+import { onLearnChange, sharedLearnStore } from './storeFactory.ts'
+import { useApp } from '../../store'
 import type { Topic } from './topics.ts'
+import type { WeakPoint } from '../../learner/types.ts'
 import type {
   LearnSettings,
   LearnUser,
@@ -29,6 +31,8 @@ export interface LearnState {
   hasOwnProgress: boolean
   /** Whether the current person's records are kept out of git. */
   isPrivate: boolean
+  /** The harness's weak points (misconceptions, recent mistakes, low mastery); practice asks these first. */
+  weak: WeakPoint[]
   loading: boolean
   reload: () => Promise<void>
   /** Re-reads the workspace and returns the fresh values (state may lag). */
@@ -40,7 +44,9 @@ export interface LearnState {
  * topic tree derived from the workspace.
  */
 export function useLearn(api: PluginHostApi): LearnState {
-  const store = useMemo(() => createLearnStore(api), [api])
+  const root = useApp((state) => state.root)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const store = useMemo(() => sharedLearnStore(api), [api, root])
 
   const [points, setPoints] = useState<Point[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
@@ -53,6 +59,7 @@ export function useLearn(api: PluginHostApi): LearnState {
   const [others, setOthers] = useState<OtherLearner[]>([])
   const [hasOwnProgress, setHasOwnProgress] = useState(false)
   const [isPrivate, setIsPrivate] = useState(false)
+  const [weak, setWeak] = useState<WeakPoint[]>([])
 
   const reload = async (): Promise<void> => {
     await store.init()
@@ -70,6 +77,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     setOthers(await store.otherLearners())
     setHasOwnProgress(await store.hasOwnProgress())
     setIsPrivate(await store.isPrivate())
+    setWeak(await api.learner.weakPoints({ limit: 200 }).catch(() => []))
     setLoading(false)
   }
 
@@ -85,6 +93,10 @@ export function useLearn(api: PluginHostApi): LearnState {
     void reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
+
+  // Questions added from Chat (Learn's tools) land in the same store.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onLearnChange(() => void reload()), [store])
 
   // Points and mastery belong to the harness: follow changes made elsewhere (Chat, other plugins).
   useEffect(
@@ -105,6 +117,7 @@ export function useLearn(api: PluginHostApi): LearnState {
     others,
     hasOwnProgress,
     isPrivate,
+    weak,
     loading,
     reload,
     scan,

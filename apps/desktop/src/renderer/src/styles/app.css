@@ -4069,3 +4069,455 @@ body.is-resizing {
   font-size: var(--nb-font-ui);
   color: var(--nb-color-text);
 }
+
+/* Chat start page: one question in the middle, one box to answer it. */
+.chatstart__scroll {
+  display: flex;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 0;
+}
+
+.chatstart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: var(--nb-content-width);
+  margin: auto;
+  padding: 48px 24px 12vh;
+}
+
+.chatstart__title {
+  margin: 0 0 6px;
+  font-size: var(--nb-h1-size);
+  font-weight: 600;
+  letter-spacing: -0.011em;
+  color: var(--nb-color-text);
+  text-align: center;
+}
+
+.chatstart__box {
+  width: 100%;
+  border: 1px solid var(--nb-color-border-strong);
+  border-radius: var(--nb-radius-lg);
+  background: var(--nb-color-bg);
+  box-shadow: var(--nb-shadow-menu);
+}
+
+.chatstart__box:focus-within {
+  border-color: var(--nb-color-accent);
+}
+
+.chatstart__input {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 16px 6px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--nb-font-size);
+  line-height: 1.6;
+  color: var(--nb-color-text);
+}
+
+.chatstart__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 10px;
+}
+
+.chatstart__spacer {
+  flex: 1;
+}
+
+.chatstart__picker {
+  position: relative;
+  min-width: 0;
+}
+
+.chatstart__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  padding: 4px 10px;
+  border: 1px solid var(--nb-color-border);
+  border-radius: 999px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+button.chatstart__note:hover {
+  background: var(--nb-color-hover);
+}
+
+.chatstart__note.is-on {
+  background: var(--nb-color-active);
+  color: var(--nb-color-text);
+}
+
+.chatstart__notetitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatstart__clear {
+  color: var(--nb-color-text-faint);
+}
+
+.chatstart__clear:hover {
+  color: var(--nb-color-text);
+}
+
+.chatstart__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: 300px;
+  border: 1px solid var(--nb-color-border);
+  border-radius: var(--nb-radius-md);
+  background: var(--nb-color-bg);
+  box-shadow: var(--nb-shadow-menu);
+}
+
+.chatstart__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--nb-color-border);
+  color: var(--nb-color-text-faint);
+}
+
+.chatstart__search input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.chatstart__list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.chatstart__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--nb-radius-sm);
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+  text-align: left;
+}
+
+.chatstart__item:hover {
+  background: var(--nb-color-hover);
+}
+
+.chatstart__empty {
+  padding: 8px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatstart__agent {
+  padding: 3px 6px;
+  border: 1px solid var(--nb-color-border);
+  border-radius: var(--nb-radius-sm);
+  background: transparent;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.chatstart__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.chatstart__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--nb-color-border);
+  border-radius: 999px;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.chatstart__chip:hover {
+  background: var(--nb-color-hover);
+  color: var(--nb-color-text);
+}
+
+/* Markdown in assistant messages. */
+.chatview__msg.chatmd {
+  white-space: normal;
+}
+
+.chatmd > :first-child {
+  margin-top: 0;
+}
+
+.chatmd > :last-child {
+  margin-bottom: 0;
+}
+
+.chatmd p,
+.chatmd ul,
+.chatmd ol,
+.chatmd pre,
+.chatmd table,
+.chatmd blockquote,
+.chatmd .katex-display {
+  margin: 0 0 10px;
+}
+
+.chatmd ul,
+.chatmd ol {
+  padding-left: 22px;
+}
+
+.chatmd li + li {
+  margin-top: 2px;
+}
+
+.chatmd h1,
+.chatmd h2,
+.chatmd h3,
+.chatmd h4 {
+  margin: 14px 0 6px;
+  font-size: var(--nb-font-size);
+  font-weight: 600;
+}
+
+.chatmd code {
+  padding: 1px 4px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-code-bg);
+  color: var(--nb-color-code-text);
+  font-family: var(--nb-font-mono);
+  font-size: var(--nb-font-small);
+}
+
+.chatmd pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--nb-radius-md);
+  background: var(--nb-color-code-bg);
+}
+
+.chatmd pre code {
+  padding: 0;
+  background: transparent;
+  white-space: pre;
+}
+
+.chatmd blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--nb-color-quote-bar);
+  color: var(--nb-color-text-muted);
+}
+
+.chatmd table {
+  border-collapse: collapse;
+  font-size: var(--nb-font-small);
+}
+
+.chatmd th,
+.chatmd td {
+  padding: 4px 8px;
+  border: 1px solid var(--nb-color-border);
+  text-align: left;
+}
+
+.chatmd a {
+  color: var(--nb-color-accent);
+  text-decoration: underline;
+}
+
+.chatmd .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* An assistant reply and what can be done with it. */
+.chatview__reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 85%;
+}
+
+.chatview__reply .chatview__msg {
+  max-width: 100%;
+}
+
+.chatview__actions {
+  display: flex;
+  gap: 10px;
+  padding-left: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.chatview__reply:hover .chatview__actions,
+.chatview__actions:focus-within,
+.chatview__actions:has(.is-done) {
+  opacity: 1;
+}
+
+.chatview__actions button {
+  font-size: var(--nb-font-micro);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__actions button:hover,
+.chatview__actions .is-done {
+  color: var(--nb-color-text);
+}
+
+/* A suggestion the agent makes: accepted or dismissed by the person. */
+.proposal {
+  align-self: flex-start;
+  width: min(85%, 640px);
+  padding: 10px 14px;
+  border: 1px dashed var(--nb-color-border-strong);
+  border-radius: var(--nb-radius-md);
+  font-size: var(--nb-font-size);
+  color: var(--nb-color-text);
+}
+
+.proposal.is-accepted,
+.proposal.is-dismissed {
+  border-style: solid;
+  border-color: var(--nb-color-border);
+}
+
+.proposal.is-dismissed {
+  opacity: 0.6;
+}
+
+.proposal__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.proposal__kind {
+  font-size: var(--nb-font-micro);
+  font-weight: 600;
+  color: var(--nb-color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.proposal__title {
+  font-weight: 600;
+}
+
+.proposal__reason {
+  margin: 4px 0 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}
+
+.proposal__body {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--nb-radius-sm);
+  background: var(--nb-color-bg-secondary);
+  line-height: 1.6;
+}
+
+.proposal__error {
+  margin: 6px 0 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-danger);
+}
+
+.proposal__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.proposal__state {
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__replay {
+  margin-left: auto;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-faint);
+}
+
+.chatview__replay:hover:not(:disabled) {
+  color: var(--nb-color-text);
+}
+
+/* A marked answer, scoring point by scoring point. */
+.rubric {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rubric__item {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text);
+}
+
+.rubric__mark {
+  flex: none;
+  width: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.rubric__item.is-yes .rubric__mark {
+  color: var(--nb-color-accent);
+}
+
+.rubric__item.is-partial .rubric__mark {
+  color: var(--nb-color-text-muted);
+}
+
+.rubric__item.is-no .rubric__mark,
+.rubric__missing {
+  color: var(--nb-color-danger);
+}
+
+.rubric__quote {
+  display: block;
+  color: var(--nb-color-text-faint);
+  font-style: italic;
+}
+
+.report__points {
+  margin: 4px 0;
+  font-size: var(--nb-font-small);
+  color: var(--nb-color-text-muted);
+}

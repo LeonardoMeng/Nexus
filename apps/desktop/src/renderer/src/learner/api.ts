@@ -1,5 +1,6 @@
 import { MemoryStore, parseFrontMatter, type PointPage } from './memory.ts'
 import { KnowledgeStore } from './store.ts'
+import { WEAK_BELOW } from './mastery.ts'
 import {
   nameKey,
   type Evidence,
@@ -103,7 +104,12 @@ export class Learner {
       }
     }
     weak.sort((a, b) => b.reasons.length - a.reasons.length || a.mastery - b.mastery)
-    return weak.slice(0, limit)
+    const picked = weak.slice(0, limit)
+    for (const entry of picked) {
+      const shaky = shakyPrerequisites(points.get(entry.pointId), points, mastery)
+      if (shaky.length > 0) entry.shakyPrerequisites = shaky
+    }
+    return picked
   }
 
   async onPage(pageRel: string): Promise<KnowledgePoint[]> {
@@ -181,6 +187,21 @@ export class Learner {
       },
     }
   }
+}
+
+/** Prerequisites of `point` the learner has not shown they know (low mastery or no evidence). */
+export function shakyPrerequisites(
+  point: KnowledgePoint | undefined,
+  points: Map<string, KnowledgePoint>,
+  mastery: Record<string, Mastery>,
+): { pointId: string; name: string; mastery: number | null }[] {
+  return (point?.prerequisites ?? []).flatMap((id) => {
+    const prerequisite = points.get(id)
+    if (!prerequisite) return []
+    const state = mastery[id]
+    if (state && state.evidence > 0 && state.mastery >= WEAK_BELOW) return []
+    return [{ pointId: id, name: prerequisite.name, mastery: state && state.evidence > 0 ? state.mastery : null }]
+  })
 }
 
 /** Whether a point page's second section (misconceptions) has entries. */

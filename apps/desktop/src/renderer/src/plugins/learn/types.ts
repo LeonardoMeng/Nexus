@@ -61,8 +61,30 @@ export interface Question {
   /** Times the answer scored below `wrongBelow`. */
   wrongCount: number
   bookmarked: boolean
+  /**
+   * Scoring points: what a full answer must contain, item by item. Each item
+   * is judged on its own (answered, partly, missed) and the score is computed
+   * from them; without a rubric the whole answer is judged against `reference`.
+   */
+  rubric?: RubricItem[]
   /** Earlier reference answers, newest last (an adopted suggestion keeps its predecessor). */
   referenceHistory?: { at: string; value: string; source: 'ai' | 'manual' }[]
+}
+
+/** One scoring point of a question. */
+export interface RubricItem {
+  id: string
+  /** What the answer must say for this point. */
+  text: string
+  /**
+   * Words or formulas that must appear literally (case and spaces ignored).
+   * Checked by code, not by the model: without them the item gets at most half.
+   */
+  mustInclude?: string[]
+  /** The knowledge point this item tests; none = all of the question's points. */
+  pointId?: string
+  /** Relative weight (default 1). */
+  weight?: number
 }
 
 /** Fields of a question that describe one person's attempts. */

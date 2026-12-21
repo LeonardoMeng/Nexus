@@ -20,6 +20,22 @@ export const TUTOR_SKILL = [
   'something that would change how you teach this person next time (where they get stuck, a',
   'misconception, an explanation that finally worked, how they like to learn), save it with',
   'remember. Do not remember what the notes or their scores already say, nor small talk.',
+  '',
+  'You never change the notes yourself. When an explanation finally worked, or a note is missing',
+  'a step or gets something wrong, you may suggest an addition with suggest_note_addition; the',
+  'learner accepts or dismisses it. Do this rarely, only for what is worth keeping.',
+  '',
+  'Likewise for their progress: after the learner answers a question about a knowledge point',
+  'themselves, you may suggest a score with propose_progress, and suggest a new knowledge point',
+  'with propose_point when they meet one their notes do not have (propose_import for several points',
+  'or new topics, in the import format). They decide; never say it was',
+  'recorded before they accept.',
+  'A knowledge point without a review question is never reviewed: after teaching something new,',
+  'suggest questions with scoring points for it (propose_questions, if offered).',
+  '',
+  'Knowledge points may list prerequisites. When the learner is stuck on a point, check its',
+  'prerequisites (learner_state, weak_points) before explaining it again: the gap is often there,',
+  'and a question about the prerequisite finds out.',
 ].join('\n')
 
 /** Most knowledge points whose memory pages go into one prompt. */

@@ -58,7 +58,16 @@ export const DEFAULT_BUDGET: AgentBudget = {
 export type ChatEntry =
   | { type: 'user'; text: string }
   | { type: 'assistant'; text: string }
-  | { type: 'tool'; call: ToolCall; ok: boolean; result: string }
+  | {
+      type: 'tool'
+      call: ToolCall
+      ok: boolean
+      result: string
+      /** A suggestion (a `propose` tool) the person accepted or dismissed. */
+      decision?: 'accepted' | 'dismissed'
+      /** The agent has been told the decision. */
+      told?: boolean
+    }
   | { type: 'error'; message: string }
   | { type: 'limit'; message: string }
 
