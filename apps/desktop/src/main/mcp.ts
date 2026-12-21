@@ -17,6 +17,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { currentWorkspace } from './workspace'
+import { gitCommit, gitDiff, gitStatus } from './git'
 import { readUser } from './user'
 import { workspaceNotes } from './study/notes.ts'
 import { StudyService } from './study/service.ts'
@@ -133,7 +134,8 @@ function buildServer(service: () => Promise<StudyService>): McpServer {
     {
       description:
         'Create a note, or append to an existing one (by title or path). Use it to write conclusions of a ' +
-        'conversation back into the knowledge base.',
+        'conversation back into the knowledge base. Creating under a parent whose page lists its sub-pages as ' +
+        'headings also adds a link heading for the new note there, as the app itself does.',
       inputSchema: {
         title: z.string().describe('Title of the new note, or title/path of the note to append to'),
         content: z.string().describe('Markdown'),
@@ -174,6 +176,67 @@ function buildServer(service: () => Promise<StudyService>): McpServer {
         const ref = note_id ?? title
         if (!ref) throw new Error('give note_id or title')
         return s.editNote({ ref, edits, apply, baseHash: base_hash })
+      }),
+  )
+
+  // -- git (the app's own commit; never pushes) ---------------------------------
+
+  server.registerTool(
+    'git_status',
+    {
+      description:
+        'Whether the notes are in git, the branch, and which files changed. With diff: true also returns what ' +
+        'would be committed for the given paths (all changes when none are given).',
+      inputSchema: {
+        diff: z.boolean().optional(),
+        paths: z.array(z.string()).optional().describe('Workspace-relative paths to diff'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    ({ diff, paths }) =>
+      tool(async () => {
+        const status = await gitStatus()
+        if (!status.isRepo) {
+          return { is_repo: false, message: status.nested ? `The notes sit inside another repository (${status.nested}).` : 'The notes are not a git repository.' }
+        }
+        return {
+          is_repo: true,
+          branch: status.branch,
+          upstream: status.upstream,
+          ahead: status.ahead,
+          behind: status.behind,
+          last_commit: status.lastCommit,
+          changes: status.changes,
+          diff: diff ? await gitDiff(paths ?? []) : undefined,
+        }
+      }),
+  )
+
+  server.registerTool(
+    'commit_notes',
+    {
+      description:
+        'Commit changed notes with Nexus\'s own git commit (the same as the app\'s commit button). It does not ' +
+        'push. Commit only when the learner asked for it or agreed: first show them git_status with diff for ' +
+        'these paths. Name the files explicitly; only files that have changes are accepted. Write the message ' +
+        'in the learner\'s language, saying which notes changed, and add no AI attribution to it.',
+      inputSchema: {
+        message: z.string().min(1),
+        paths: z.array(z.string()).min(1).describe('Workspace-relative paths, as git_status lists them'),
+      },
+    },
+    ({ message, paths }) =>
+      tool(async () => {
+        const status = await gitStatus()
+        if (!status.isRepo) throw new Error('The notes are not a git repository; set one up in Nexus first.')
+        const changed = status.changes.map((c) => c.path)
+        // A changed folder is listed as `dir/`; a path inside it is fine.
+        const unknown = paths.filter((p) => !changed.some((c) => c === p || (c.endsWith('/') && p.startsWith(c)) || c.startsWith(`${p.replace(/\/$/, '')}/`)))
+        if (unknown.length > 0) throw new Error(`No changes in: ${unknown.join(', ')}. Changed: ${changed.join(', ') || 'nothing'}`)
+        const result = await gitCommit(message, paths)
+        if (!result.ok) throw new Error(result.message)
+        const after = await gitStatus()
+        return { committed: true, output: result.message, last_commit: after.lastCommit, ahead: after.ahead, still_changed: after.changes }
       }),
   )
 

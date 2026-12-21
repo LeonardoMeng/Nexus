@@ -152,6 +152,24 @@ export async function gitCommit(message: string, paths: string[]): Promise<GitRe
   return runGit(['commit', '-m', message])
 }
 
+/**
+ * What would be committed for these paths: tracked changes against HEAD, and
+ * the text of untracked files (which `git diff` does not show). Read-only.
+ */
+export async function gitDiff(paths: string[], maxChars = 60000): Promise<string> {
+  const scope = paths.length > 0 ? paths : ['.']
+  const tracked = await runGit(['diff', 'HEAD', '--no-color', '--', ...scope])
+  const untracked = await runGit(['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope])
+  let out = tracked.ok ? tracked.message : ''
+  if (untracked.ok) {
+    for (const file of untracked.message.split('\0').filter(Boolean)) {
+      const text = await readFile(join(currentRoot(), file), 'utf8').catch(() => '')
+      out += `\n\n--- new file: ${file}\n${text}`
+    }
+  }
+  return out.length > maxChars ? `${out.slice(0, maxChars)}\n… (truncated)` : out.trim()
+}
+
 /** Fast-forward only: a conflicting pull stops and asks a human. */
 export async function gitPull(): Promise<GitResult> {
   return runGit(['pull', '--ff-only'], 60000)

@@ -55,6 +55,8 @@ Then just talk: "聊聊 attention", "QKV 我总记混", "今天学点什么".
 | `read_note` | One note by path or title, with its outgoing links |
 | `write_note` | Create a note (optionally under a parent) or append to one |
 | `edit_note` | Local edits (replace, insert after/before a unique anchor, append to a section); every other byte, frontmatter included, stays as it was. Previews by default; applying needs the preview's `base_hash` |
+| `git_status` | Is it a repo, branch, changed files; with `diff`, what would be committed |
+| `commit_notes` | Commit the named changed files with Nexus's own commit (never pushes) |
 | `get_learning_context` | Topic, related notes, state per Bloom level, open misconceptions, classic questions, suggested openers |
 | `start_session` | Start a conversation on a topic and mode; an unknown topic becomes a *candidate* |
 | `record_probe` | One question and how it went; returns the recomputed cell |
