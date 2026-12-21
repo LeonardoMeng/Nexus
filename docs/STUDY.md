@@ -29,6 +29,19 @@ request, and refuses requests that carry an `Origin` header (web pages).
 `NL_MCP=0` turns it off, `NL_MCP_PORT` changes the port, `NL_MCP_CONFIG`
 moves the config file (for test instances).
 
+## Skills
+
+Learning modes are Claude Code skills in `skills/`. `nexus-socratic` asks
+Socratic questions on a topic, records one probe per question and writes the
+session back. Install it for every project by linking it:
+
+```bash
+mkdir -p ~/.claude/skills && ln -sfn "$PWD/skills/nexus-socratic" ~/.claude/skills/nexus-socratic
+```
+
+Then, in any Claude Code session with the nexus MCP server connected:
+"考考我 attention" or `/nexus-socratic attention`.
+
 ## Tools
 
 | Tool | Does |
